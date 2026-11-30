@@ -259,7 +259,6 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
             }
         }
         INSTANCE.manualChecking = true;
-        INSTANCE.refreshNetworkKey();
         INSTANCE.invalidateBatch();
         INSTANCE.lastManualResults = null;
         INSTANCE.selectionAtManualStart = SharedConfig.currentProxy;
@@ -321,10 +320,6 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
                         info.availableCheckTime = SystemClock.elapsedRealtime();
                         info.available = time > 0;
                         info.ping = time > 0 ? time : 0;
-                        if (time > 0) {
-                            INSTANCE.healthOf(info).checked(time, info.availableCheckTime);
-                            INSTANCE.persist(info);
-                        }
                         if (SharedConfig.proxyList.contains(info)) measured.add(info);
                     }
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, info);
