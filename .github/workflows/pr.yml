@@ -277,6 +277,12 @@ jobs:
           echo "$BUILD_TS" > "$APK/build_timestamp.txt"
       # Fails the build unless every APK is signed with the app's key, so a build that couldn't
       # update the installed app is never published.
+      - name: Show failed tests
+        if: failure()
+        run: |
+          for f in TMessagesProj/build/test-results/testReleaseUnitTest/TEST-*.xml; do
+            grep -q '<failure' "$f" 2>/dev/null && awk '/<failure/{p=1;n=0} p{print; if(++n>40){p=0}} /<\/failure>/{p=0}' "$f"
+          done || true
       - name: Upload regression test reports
         if: always()
         uses: actions/upload-artifact@v7
