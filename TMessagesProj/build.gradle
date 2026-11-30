@@ -223,6 +223,9 @@ android {
 
     testOptions {
         unitTests.includeAndroidResources = true
+        // Telegram's controllers are static singletons; a JVM per test class keeps one class's
+        // state (and the main-looper work it schedules) out of the next one.
+        unitTests.all { forkEvery = 1 }
     }
 
     androidResources {
