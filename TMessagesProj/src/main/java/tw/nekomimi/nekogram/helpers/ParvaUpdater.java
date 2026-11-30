@@ -278,10 +278,12 @@ public final class ParvaUpdater {
         } catch (IOException e) {
             error = e;
         }
-        final int port = V2RayTransport.getRunningPort();
-        if (port != 0) {
-            download(url, V2RayTransport.localSocks(port), out, maxBytes, listener);
-            return;
+        // The running core's port needs credentials; the download goes through its own short-lived core.
+        try (V2RayTransport.TemporaryCore core = V2RayTransport.getRunningPort() != 0 ? V2RayTransport.startTemporaryForRunning() : null) {
+            if (core != null) {
+                download(url, new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", core.port)), out, maxBytes, listener);
+                return;
+            }
         }
         throw error;
     }

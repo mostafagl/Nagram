@@ -11,7 +11,6 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
-import java.net.PasswordAuthentication;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
@@ -30,7 +29,8 @@ import static org.junit.Assert.assertTrue;
 /**
  * The running V2Ray core's local SOCKS5 port must not be usable by other apps: it requires the
  * per-process credentials, and Parvagram's own clients (tgnet, the ping probe, HTTP downloads)
- * present them.
+ * present them. HTTP downloads use their own short-lived core instead (Java's SOCKS client
+ * would need a global Authenticator).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = android.app.Application.class, sdk = 28)
@@ -67,19 +67,6 @@ public class V2RayLocalSocksAuthTest {
         assertEquals(24, V2RayTransport.getLocalUser().length());
         assertEquals(48, V2RayTransport.getLocalPassword().length());
         assertNotEquals(V2RayTransport.randomToken(12), V2RayTransport.randomToken(12));
-    }
-
-    @Test
-    public void authenticatorAnswersOnlyForLocalSocks() throws Exception {
-        final PasswordAuthentication local = V2RayTransport.LocalSocksAuthenticator.credentialsFor(
-                "SOCKS5", InetAddress.getByName("127.0.0.1"), "127.0.0.1");
-        assertNotNull(local);
-        assertEquals(V2RayTransport.getLocalUser(), local.getUserName());
-        assertTrue(Arrays.equals(V2RayTransport.getLocalPassword().toCharArray(), local.getPassword()));
-        assertNull(V2RayTransport.LocalSocksAuthenticator.credentialsFor(
-                "SOCKS5", InetAddress.getByAddress("example.com", new byte[]{93, (byte) 184, (byte) 216, 34}), "example.com"));
-        assertNull(V2RayTransport.LocalSocksAuthenticator.credentialsFor(
-                "http", InetAddress.getByName("127.0.0.1"), "127.0.0.1"));
     }
 
     /** A SOCKS5 server that accepts only user/password auth with the given credentials, then answers resPQ. */

@@ -348,15 +348,37 @@ public final class V2RayTransport {
 
     /**
      * Starts a {@link TemporaryCore} for {@code config}, or returns null. Blocking. Its port takes
-     * the same credentials as the running core's ({@link #getLocalUser()}); HTTP downloads reach it
-     * through the {@link java.net.Authenticator} installed on first use.
+     * the same credentials as the running core's ({@link #getLocalUser()}).
      */
     public static TemporaryCore startTemporary(V2RayConfig config) {
+        return startTemporary(config, true);
+    }
+
+    /**
+     * A {@link TemporaryCore} for an HTTP download (subscriptions, app update) with an open port:
+     * Java's own SOCKS client would need a global Authenticator for the credentials. It lives only
+     * for that download, on a random port; Telegram itself never goes through it.
+     */
+    public static TemporaryCore startTemporaryForHttp(V2RayConfig config) {
+        return startTemporary(config, false);
+    }
+
+    /** {@link #startTemporaryForHttp} for the config of the running core, or null when none runs. */
+    public static TemporaryCore startTemporaryForRunning() {
+        final String link;
+        synchronized (lock) {
+            link = controller != null && controller.getIsRunning() ? runningLink : null;
+        }
+        final V2RayConfig config = link == null ? null : V2RayConfig.parse(link);
+        return config == null ? null : startTemporaryForHttp(config);
+    }
+
+    private static TemporaryCore startTemporary(V2RayConfig config, boolean authenticated) {
         try {
             ensureInitialized();
             final int port = findFreePort();
             final CoreController core = Libv2ray.newCoreController(new Callback());
-            core.startLoop(config.buildConfig(port, LOCAL_USER, LOCAL_PASSWORD), 0);
+            core.startLoop(authenticated ? config.buildConfig(port, LOCAL_USER, LOCAL_PASSWORD) : config.buildConfig(port), 0);
             return core.getIsRunning() ? new TemporaryCore(core, port) : null;
         } catch (Throwable e) {
             FileLog.e(e);
@@ -400,38 +422,6 @@ public final class V2RayTransport {
                 Libv2ray.initCoreEnv(ApplicationLoader.applicationContext.getFilesDir().getAbsolutePath(), "");
                 initialized = true;
             }
-        }
-    }
-
-    private static boolean authenticatorInstalled;
-
-    /**
-     * A {@link java.net.Proxy} for HTTP downloads through a local core's port. Java's SOCKS client
-     * takes the port's credentials from the default {@link java.net.Authenticator}, which answers
-     * only for SOCKS5 on this phone's loopback address (Parvagram sets no other authenticator).
-     */
-    public static java.net.Proxy localSocks(int port) {
-        synchronized (lock) {
-            if (!authenticatorInstalled) {
-                java.net.Authenticator.setDefault(new LocalSocksAuthenticator());
-                authenticatorInstalled = true;
-            }
-        }
-        return new java.net.Proxy(java.net.Proxy.Type.SOCKS, new java.net.InetSocketAddress("127.0.0.1", port));
-    }
-
-    static final class LocalSocksAuthenticator extends java.net.Authenticator {
-        @Override
-        protected java.net.PasswordAuthentication getPasswordAuthentication() {
-            return credentialsFor(getRequestingProtocol(), getRequestingSite(), getRequestingHost());
-        }
-
-        static java.net.PasswordAuthentication credentialsFor(String protocol, InetAddress site, String host) {
-            if (protocol == null || !protocol.toUpperCase(java.util.Locale.US).startsWith("SOCKS")) {
-                return null;
-            }
-            final boolean loopback = site != null ? site.isLoopbackAddress() : "127.0.0.1".equals(host) || "localhost".equals(host);
-            return loopback ? new java.net.PasswordAuthentication(LOCAL_USER, LOCAL_PASSWORD.toCharArray()) : null;
         }
     }
 

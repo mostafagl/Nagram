@@ -557,12 +557,16 @@ public final class V2RaySubscriptions {
         } catch (InterruptedException e) {
             throw new IOException("interrupted");
         }
-        final int port = V2RayTransport.getRunningPort();
-        if (port != 0 && !isCancelled(progress)) {
+        if (V2RayTransport.getRunningPort() != 0 && !isCancelled(progress)) {
             status(progress, LocaleController.formatString(R.string.V2RaySubscriptionVia, runningName[0] != null ? runningName[0] : "V2Ray"));
-            links = tryRoute(url, socks(port), problem);
-            if (links != null) {
-                return links;
+            // The running core's port needs credentials; the download goes through its own short-lived core.
+            try (V2RayTransport.TemporaryCore core = V2RayTransport.startTemporaryForRunning()) {
+                if (core != null) {
+                    links = tryRoute(url, socks(core.port), problem);
+                    if (links != null) {
+                        return links;
+                    }
+                }
             }
         }
         for (V2RayConfig config : fallbacks) {
@@ -570,7 +574,7 @@ public final class V2RaySubscriptions {
                 break;
             }
             status(progress, LocaleController.formatString(R.string.V2RaySubscriptionVia, displayName(config)));
-            try (V2RayTransport.TemporaryCore core = V2RayTransport.startTemporary(config)) {
+            try (V2RayTransport.TemporaryCore core = V2RayTransport.startTemporaryForHttp(config)) {
                 if (core == null) {
                     continue;
                 }
@@ -618,7 +622,7 @@ public final class V2RaySubscriptions {
     }
 
     private static Proxy socks(int port) {
-        return V2RayTransport.localSocks(port);
+        return new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", port));
     }
 
     private static void status(Progress progress, String text) {
