@@ -39,7 +39,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.publish_tag }}
         run: |
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease=false --latest
+          # The "how to publish this pre-release" note is for the pre-release only.
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body \
+            | awk '/^\*\*To send this build to users as an update:\*\*/{exit} {print}' > notes.md
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease=false --latest --notes-file notes.md
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName,isPrerelease,url
   native:
     name: Native Build (Telegram)
