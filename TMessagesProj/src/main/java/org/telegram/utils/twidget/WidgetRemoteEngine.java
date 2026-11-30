@@ -128,7 +128,7 @@ final class WidgetRemoteEngine extends WidgetEngine {
 
     /** Debug (WidgetHostileClientCheck): the callback a session's engine calls, to call it as a compromised one would. */
     IWidgetEngineCallback debugCallback(long session) {
-        return BuildVars.DEBUG_PRIVATE_VERSION ? clients.get(session) : null;
+        return org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION ? clients.get(session) : null;
     }
 
     /** Debug (WidgetBootRunner): no engine process, so that the next session starts one. */
@@ -312,7 +312,7 @@ final class WidgetRemoteEngine extends WidgetEngine {
         EngineProcess created = new EngineProcess(++nextProcess, zygote);
         created.warm = warm;
         Intent intent = new Intent(context, zygote ? WidgetEngineService.Forked.class : WidgetEngineService.class);
-        if (BuildVars.DEBUG_PRIVATE_VERSION && debugNoFilter) intent.putExtra("noFilter", true);
+        if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION && debugNoFilter) intent.putExtra("noFilter", true);
         // BIND_IMPORTANT: the engine runs at the client's scheduling group (top-app while the chat is shown), not
         // in `foreground`, where a weak phone keeps it on its slow cores and a press's claim comes too late.
         int flags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
@@ -632,7 +632,7 @@ final class WidgetRemoteEngine extends WidgetEngine {
         main.postDelayed(stuck, CREATE_TIMEOUT_MS);
         long nativeId;
         try {
-            if (BuildVars.DEBUG_PRIVATE_VERSION) engine.debug(conformance, attackScan, limits);
+            if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) engine.debug(conformance, attackScan, limits);
             nativeId = engine.create(utf8(html), utf8(theme), width, density, cpuMultiplier, utf8(locale),
                     utf8(storage), utf8(sdk), utf8(stoppedLabel), visible, client);
         } catch (Exception error) {

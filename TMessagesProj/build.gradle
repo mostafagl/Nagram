@@ -191,6 +191,9 @@ android {
         }
 
         buildConfigField "String", "BUILD_VERSION_STRING", "\"" + verName + "\""
+        // Upstream reads this from BuildConfig in code that runs before the app context exists
+        // (the widget engine's app zygote); BuildVars can't be loaded there.
+        buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "false"
         buildConfigField "long", "BUILD_TIMESTAMP", APP_BUILD_TIMESTAMP + ""
         buildConfigField "String", "OFFICIAL_VERSION", "\"" + officialVer + "\""
         buildConfigField "int", "OFFICIAL_VERSION_CODE", officialCode + ""

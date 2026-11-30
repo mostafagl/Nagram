@@ -50,7 +50,8 @@ public class BuildVars {
             PackageInfo info = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
             BUILD_VERSION = info.versionCode;
             BUILD_VERSION_STRING = info.versionName;
-        } catch (PackageManager.NameNotFoundException e) {
+        } catch (PackageManager.NameNotFoundException | NullPointerException e) {
+            // No app context yet (e.g. the widget engine's app zygote): use the build's own values.
             BUILD_VERSION = BuildConfig.VERSION_CODE;
             BUILD_VERSION_STRING = BuildConfig.VERSION_NAME;
         }

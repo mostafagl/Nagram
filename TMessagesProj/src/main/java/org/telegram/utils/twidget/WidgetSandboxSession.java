@@ -351,7 +351,7 @@ public final class WidgetSandboxSession {
      * not seen on API 23, the Fold or the Redmi; not found): start such a run in a fresh process.
      */
     public static void setInProcessEngine(boolean inProcess) {
-        WidgetEngine.isolated = !(inProcess && org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION);
+        WidgetEngine.isolated = !(inProcess && org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION);
     }
 
     /**
@@ -367,7 +367,7 @@ public final class WidgetSandboxSession {
      * there may be (1: one for every widget; below 0: the app config's) and whether they come from the app zygote.
      */
     public static void setDebugProcesses(int max, boolean zygote) {
-        if (!org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) return;
+        if (!org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) return;
         WidgetRemoteEngine.debugMaxProcesses = max;
         WidgetRemoteEngine.debugForked = zygote;
     }
@@ -378,7 +378,7 @@ public final class WidgetSandboxSession {
      * back.
      */
     public static void setDebugNoFilter(boolean noFilter) {
-        if (!org.telegram.messenger.BuildVars.DEBUG_PRIVATE_VERSION) return;
+        if (!org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) return;
         WidgetRemoteEngine.INSTANCE.debugNoFilter(noFilter);
     }
 
