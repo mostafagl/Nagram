@@ -1350,6 +1350,7 @@ public class StoriesController {
             req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
             req.max_id = storyItem.id;
             // Story ghost mode (or "open without being seen"): read here, but don't tell the server.
+            tw.nekomimi.nekogram.NekoConfig.migrateStoryReadSwitch();
             if (tw.nekomimi.nekogram.NekoConfig.sendReadStoryPackets && !tw.nekomimi.nekogram.helpers.StoryViewWarning.isHiddenUntilClosed()) {
                 ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
             }

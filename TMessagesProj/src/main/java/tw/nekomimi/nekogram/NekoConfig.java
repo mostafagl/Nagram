@@ -316,15 +316,6 @@ public class NekoConfig {
             sendUploadProgress = preferences.getBoolean("sendUploadProgress", true);
             sendReadStoryPackets = preferences.getBoolean("sendReadStoryPackets", true);
             warnBeforeStory = preferences.getBoolean("warnBeforeStory", false);
-            // The old hidden "don't send story reads" switch is the same thing as story ghost mode.
-            try {
-                if (xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableSendReadStories().Bool()) {
-                    sendReadStoryPackets = false;
-                    preferences.edit().putBoolean("sendReadStoryPackets", false).apply();
-                    xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableSendReadStories().setConfigBool(false);
-                }
-            } catch (Throwable ignore) {
-            }
             sendOfflineAfterOnline = preferences.getBoolean("sendOfflineAfterOnline", false);
             markReadAfterSend = preferences.getBoolean("markReadAfterSend", true);
             // ~ Ghost other options
@@ -359,6 +350,26 @@ public class NekoConfig {
 
             NkmrConfig.compact();
             configLoaded = true;
+        }
+    }
+
+    private static boolean storyReadSwitchMigrated;
+
+    /**
+     * The old hidden "don't send story reads" switch (NaConfig) is the same thing as story ghost
+     * mode: carry it over once. Called at runtime, not while this class loads (NaConfig pulls in
+     * the locale and account controllers).
+     */
+    public static void migrateStoryReadSwitch() {
+        if (storyReadSwitchMigrated) return;
+        storyReadSwitchMigrated = true;
+        try {
+            if (xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableSendReadStories().Bool()) {
+                sendReadStoryPackets = false;
+                preferences.edit().putBoolean("sendReadStoryPackets", false).apply();
+                xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableSendReadStories().setConfigBool(false);
+            }
+        } catch (Throwable ignore) {
         }
     }
 

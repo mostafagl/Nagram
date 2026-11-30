@@ -112,6 +112,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void updateRows() {
+        NekoConfig.migrateStoryReadSwitch();
         super.updateRows();
 
         GhostHeaderRow = addRow();
