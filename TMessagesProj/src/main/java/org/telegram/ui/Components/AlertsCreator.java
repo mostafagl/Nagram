@@ -2993,8 +2993,8 @@ public class AlertsCreator {
                     final AlertDialog dialog = builder.create();
                     final Browser.Progress progress = dialog.makeButtonLoading(AlertDialog.BUTTON_POSITIVE);
                     progress.init();
-                    final TLRPC.TL_channels_getFutureCreatorAfterLeave req = new TLRPC.TL_channels_getFutureCreatorAfterLeave();
-                    req.channel = MessagesController.getInputChannel(chat);
+                    final TLRPC.TL_messages_getFutureChatCreatorAfterLeave req = new TLRPC.TL_messages_getFutureChatCreatorAfterLeave();
+                    req.peer = MessagesController.getInputPeer(chat);
                     ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (futureCreatorAfterLeave, err) -> {
                         progress.end();
                         if (futureCreatorAfterLeave instanceof TLRPC.TL_userEmpty)
@@ -5535,7 +5535,7 @@ public class AlertsCreator {
 
         int[] flagArr = new int[1];
         /*
-        if (BuildConfig.DEBUG_PRIVATE_VERSION) {
+        if (BuildVars.DEBUG_PRIVATE_VERSION) {
             String[] flagsStr = {"relative", "short_time", "long_time", "short_date", "long_date", "day_of_week"};
             for (int a = 0; a < flagsStr.length; a++) {
                 final int flag = a;
