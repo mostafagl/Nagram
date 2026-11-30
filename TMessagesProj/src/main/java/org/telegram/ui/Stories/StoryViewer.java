@@ -367,10 +367,30 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     public void open(Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
         open(UserConfig.selectedAccount, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
     }
+    private boolean storyWarningAnswered;
+
     public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
         if (!isContextSafe(context)) {
             doOnAnimationReadyRunnables.clear();
             return;
+        }
+        // Parvagram: "warn before story" when story ghost mode is off.
+        if (storyWarningAnswered) {
+            storyWarningAnswered = false;
+        } else if (!isShowing) {
+            final long warnPeer = storyItem != null && storyItem.dialogId != 0 ? storyItem.dialogId
+                    : storiesList != null ? storiesList.dialogId
+                    : peerIds != null && position >= 0 && position < peerIds.size() ? peerIds.get(position) : 0;
+            tw.nekomimi.nekogram.helpers.StoryViewWarning.setHiddenUntilClosed(false);
+            if (tw.nekomimi.nekogram.helpers.StoryViewWarning.shouldWarn(account, warnPeer)) {
+                doOnAnimationReadyRunnables.clear();
+                tw.nekomimi.nekogram.helpers.StoryViewWarning.show(context, account, warnPeer, hidden -> {
+                    tw.nekomimi.nekogram.helpers.StoryViewWarning.setHiddenUntilClosed(hidden);
+                    storyWarningAnswered = true;
+                    open(account, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
+                });
+                return;
+            }
         }
         if (openCloseAnimator != null) {
             openCloseAnimator.cancel();
@@ -2509,6 +2529,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         windowView = null;
         destroyPages();
         isShowing = false;
+        tw.nekomimi.nekogram.helpers.StoryViewWarning.setHiddenUntilClosed(false);
         foundViewToClose = false;
         checkNavBarColor();
         if (onCloseListener != null) {

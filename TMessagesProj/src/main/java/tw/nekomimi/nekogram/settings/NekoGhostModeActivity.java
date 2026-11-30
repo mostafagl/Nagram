@@ -49,6 +49,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
     private int sendOfflineAfterOnlineRow;
     private int markReadAfterSendRow;
     private int useScheduledMessagesRow;
+    private int warnBeforeStoryRow;
     private int ghostInfoRow;
 
     // spy
@@ -88,6 +89,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
             {R.string.GhostMode, R.string.GhostModeInfo},
             {R.string.MarkReadAfterAction, R.string.MarkReadAfterActionInfo},
             {R.string.UseScheduledMessages, R.string.UseScheduledMessagesInfo},
+            {R.string.WarnBeforeStory, R.string.WarnBeforeStoryInfo},
             {R.string.KeepTimedMedia, R.string.KeepTimedMediaInfo},
             {R.string.SaveDeletedMessagesTitle, R.string.SaveDeletedMessagesInfo},
             {R.string.SaveEditsTitle, R.string.SaveEditsInfo},
@@ -103,7 +105,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
             {R.string.KillAppInDrawer, R.string.KillAppInDrawerInfo},
     };
     public static final String[] SEARCH_KEYS = {
-            "ghostModeTitle", "markReadAfterSend", "useScheduledMessages", "keepTimedMedia", "saveDeleted", "saveEdits",
+            "ghostModeTitle", "markReadAfterSend", "useScheduledMessages", "warnBeforeStory", "keepTimedMedia", "saveDeleted", "saveEdits",
             "saveRestricted", "saveDeletedMedia", "hideSponsored", "regexFilters", "localPremium", "deletedMark", "editedMark",
             "showGhostToggleInActionBar", "showGhostToggleInDrawer", "showKillButtonInDrawer",
     };
@@ -129,6 +131,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
         }
         markReadAfterSendRow = addRow("markReadAfterSend");
         useScheduledMessagesRow = addRow("useScheduledMessages");
+        warnBeforeStoryRow = addRow("warnBeforeStory");
         ghostInfoRow = addRow();
 
         spyHeaderRow = addRow();
@@ -222,6 +225,9 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
             NekoConfig.putBoolean("markReadAfterSend", NekoConfig.markReadAfterSend ^= true);
             ((TextCheckCell) view).setChecked(NekoConfig.markReadAfterSend);
             AyuGhostUtils.setAllowReadPacket(false, -1);
+        } else if (position == warnBeforeStoryRow) {
+            NekoConfig.putBoolean("warnBeforeStory", NekoConfig.warnBeforeStory ^= true);
+            ((TextCheckCell) view).setChecked(NekoConfig.warnBeforeStory);
         } else if (position == useScheduledMessagesRow) {
             NekoConfig.putBoolean("useScheduledMessages", NekoConfig.useScheduledMessages ^= true);
             ((TextCheckCell) view).setChecked(NekoConfig.useScheduledMessages);
@@ -405,6 +411,8 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
                         check(cell, R.string.MarkReadAfterAction, R.string.MarkReadAfterActionInfo, NekoConfig.markReadAfterSend, divider);
                     } else if (position == useScheduledMessagesRow) {
                         check(cell, R.string.UseScheduledMessages, R.string.UseScheduledMessagesInfo, NekoConfig.useScheduledMessages, divider);
+                    } else if (position == warnBeforeStoryRow) {
+                        check(cell, R.string.WarnBeforeStory, R.string.WarnBeforeStoryInfo, NekoConfig.warnBeforeStory, divider);
                     } else if (position == keepTimedMediaRow) {
                         check(cell, R.string.KeepTimedMedia, R.string.KeepTimedMediaInfo, NekoConfig.keepTimedMedia, divider);
                     } else if (position == saveDeletedRow) {

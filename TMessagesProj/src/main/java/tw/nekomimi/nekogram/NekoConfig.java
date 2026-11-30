@@ -32,6 +32,7 @@ public class NekoConfig {
     public static boolean sendOfflineAfterOnline;
     public static boolean sendUploadProgress;
     public static boolean sendReadStoryPackets;
+    public static boolean warnBeforeStory;
     public static boolean markReadAfterSend;
     public static boolean showGhostToggleInDrawer;
     public static boolean showGhostToggleInActionBar;
@@ -61,6 +62,7 @@ public class NekoConfig {
     /** An archived chat is hidden in every folder, not only in the ones that exclude archived chats. */
     public static boolean archiveHidesInFolders;
     public static boolean keepScreenOn;
+    public static boolean longVideoMessages;
     public static boolean inAppPdfViewer;
     public static boolean menuHoldAndDrag;
     public static boolean musicLyrics;
@@ -313,6 +315,16 @@ public class NekoConfig {
             sendOnlinePackets = preferences.getBoolean("sendOnlinePackets", true);
             sendUploadProgress = preferences.getBoolean("sendUploadProgress", true);
             sendReadStoryPackets = preferences.getBoolean("sendReadStoryPackets", true);
+            warnBeforeStory = preferences.getBoolean("warnBeforeStory", false);
+            // The old hidden "don't send story reads" switch is the same thing as story ghost mode.
+            try {
+                if (xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableSendReadStories().Bool()) {
+                    sendReadStoryPackets = false;
+                    preferences.edit().putBoolean("sendReadStoryPackets", false).apply();
+                    xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableSendReadStories().setConfigBool(false);
+                }
+            } catch (Throwable ignore) {
+            }
             sendOfflineAfterOnline = preferences.getBoolean("sendOfflineAfterOnline", false);
             markReadAfterSend = preferences.getBoolean("markReadAfterSend", true);
             // ~ Ghost other options
@@ -337,6 +349,7 @@ public class NekoConfig {
             deletedDim = preferences.getBoolean("deletedDim", true);
             archiveHidesInFolders = preferences.getBoolean("archiveHidesInFolders", true);
             keepScreenOn = preferences.getBoolean("keepScreenOn", false);
+            longVideoMessages = preferences.getBoolean("longVideoMessages", false);
             inAppPdfViewer = preferences.getBoolean("inAppPdfViewer", true);
             menuHoldAndDrag = preferences.getBoolean("menuHoldAndDrag", true);
             musicLyrics = preferences.getBoolean("musicLyrics", true);

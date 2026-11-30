@@ -270,15 +270,20 @@ public final class V2RaySubscriptions {
             final long period = Math.max(15, minInterval) * 60_000L;
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                 final JobInfo existing = scheduler.getPendingJob(JOB_ID);
-                if (existing != null && existing.getIntervalMillis() == period) {
+                if (existing != null && existing.getIntervalMillis() == period
+                        && (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O || existing.isRequireBatteryNotLow())) {
                     return;
                 }
             }
-            final JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, V2RaySubscriptionJob.class))
+            final JobInfo.Builder builder = new JobInfo.Builder(JOB_ID, new ComponentName(context, V2RaySubscriptionJob.class))
                     .setPeriodic(period)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPersisted(true)
-                    .build();
+                    .setPersisted(true);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                // Testing hundreds of configs in the background costs battery; wait until it isn't low.
+                builder.setRequiresBatteryNotLow(true);
+            }
+            final JobInfo job = builder.build();
             scheduler.schedule(job);
         } catch (Throwable e) {
             FileLog.e("Subscription operation: " + e.getClass().getSimpleName());
@@ -613,7 +618,7 @@ public final class V2RaySubscriptions {
     }
 
     private static Proxy socks(int port) {
-        return new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", port));
+        return V2RayTransport.localSocks(port);
     }
 
     private static void status(Progress progress, String text) {

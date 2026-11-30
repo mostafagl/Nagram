@@ -855,4 +855,12 @@
     <string name="ArchiveHidesInFoldersInfo">وقتی چتی را آرشیو می‌کنید، از همهٔ پوشه‌ها (مخاطبین، گروه‌ها و پوشه‌های خودتان) ناپدید می‌شود، نه فقط از لیست اصلی. با خارج کردن از آرشیو برمی‌گردد.</string>
     <string name="KeepScreenOn">صفحه خاموش نشود</string>
     <string name="KeepScreenOnInfo">تا وقتی پرواگرام باز است صفحه خودبه‌خود خاموش نمی‌شود. با خروج از برنامه، صفحه مثل همیشه خاموش می‌شود. مصرف باتری بیشتر می‌شود.</string>
+    <string name="WarnBeforeStory">هشدار قبل از استوری</string>
+    <string name="WarnBeforeStoryInfo">اگر روح خاموش باشد، قبل از باز شدن استوری هشدار می‌دهد تا بتوانید بدون دیده شدن بازش کنید.</string>
+    <string name="StoryViewWarningTitle">دیدن این استوری</string>
+    <string name="StoryViewWarningText">حالت روح خاموش است و %1$s می‌بیند که این استوری را دیده‌اید.</string>
+    <string name="StoryViewWarningOpen">باز کن</string>
+    <string name="StoryViewWarningOpenHidden">باز کن بدون دیده شدن</string>
+    <string name="LongVideoMessages">ویدیو مسیج طولانی</string>
+    <string name="LongVideoMessagesInfo">ویدیو مسیج به‌جای ۱ دقیقه تا ۱۰ دقیقه ضبط می‌شود. ارسال ویدیوهای خیلی طولانی بیشتر طول می‌کشد.</string>
 </resources>

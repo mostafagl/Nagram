@@ -280,7 +280,7 @@ public final class ParvaUpdater {
         }
         final int port = V2RayTransport.getRunningPort();
         if (port != 0) {
-            download(url, new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", port)), out, maxBytes, listener);
+            download(url, V2RayTransport.localSocks(port), out, maxBytes, listener);
             return;
         }
         throw error;

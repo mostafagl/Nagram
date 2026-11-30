@@ -35,6 +35,31 @@ public final class V2RayTransport {
     private static String runningLink;
     private static int runningPort;
 
+    /**
+     * Credentials of the local SOCKS5 port of the running core, new for every process. Without
+     * them any app on the phone could use (or, by scanning localhost, detect) the proxy.
+     */
+    static final String LOCAL_USER = randomToken(12);
+    static final String LOCAL_PASSWORD = randomToken(24);
+
+    public static String getLocalUser() {
+        return LOCAL_USER;
+    }
+
+    public static String getLocalPassword() {
+        return LOCAL_PASSWORD;
+    }
+
+    static String randomToken(int bytes) {
+        final byte[] raw = new byte[bytes];
+        new java.security.SecureRandom().nextBytes(raw);
+        final StringBuilder sb = new StringBuilder(bytes * 2);
+        for (byte b : raw) {
+            sb.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
+        }
+        return sb.toString();
+    }
+
     private V2RayTransport() {
     }
 
@@ -57,7 +82,7 @@ public final class V2RayTransport {
                 final int port = findFreePort();
                 CrashGuard.starting();
                 candidate = Libv2ray.newCoreController(new Callback());
-                candidate.startLoop(config.buildConfig(port), 0);
+                candidate.startLoop(config.buildConfig(port, LOCAL_USER, LOCAL_PASSWORD), 0);
                 if (!candidate.getIsRunning()) {
                     throw new IllegalStateException("Candidate core is not running");
                 }
@@ -124,7 +149,7 @@ public final class V2RayTransport {
         }
         try {
             for (String dc : TELEGRAM_PROBE_DCS) {
-                final long time = probeTelegram(core.port, dc, TELEGRAM_PROBE_PORT, TELEGRAM_PROBE_TIMEOUT_MS);
+                final long time = probeTelegram(core.port, LOCAL_USER, LOCAL_PASSWORD, dc, TELEGRAM_PROBE_PORT, TELEGRAM_PROBE_TIMEOUT_MS);
                 if (time > 0) {
                     return time;
                 }
@@ -142,6 +167,11 @@ public final class V2RayTransport {
      * when tgnet's own proxy check cannot run. Returns the round trip in ms, or -1.
      */
     static long probeTelegram(int socksPort, String dcIpv4, int dcPort, int timeoutMs) {
+        return probeTelegram(socksPort, null, null, dcIpv4, dcPort, timeoutMs);
+    }
+
+    /** As above, authenticating with {@code user}/{@code password} (RFC 1929) when they are set. */
+    static long probeTelegram(int socksPort, String user, String password, String dcIpv4, int dcPort, int timeoutMs) {
         try (java.net.Socket socket = new java.net.Socket()) {
             socket.connect(new java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), socksPort), timeoutMs);
             socket.setSoTimeout(timeoutMs);
@@ -149,11 +179,28 @@ public final class V2RayTransport {
             final java.io.DataInputStream in = new java.io.DataInputStream(socket.getInputStream());
             final java.io.OutputStream out = socket.getOutputStream();
 
-            out.write(new byte[]{5, 1, 0});
+            final boolean auth = user != null && password != null;
+            out.write(new byte[]{5, 1, (byte) (auth ? 2 : 0)});
             final byte[] method = new byte[2];
             in.readFully(method);
-            if (method[0] != 5 || method[1] != 0) {
+            if (method[0] != 5 || method[1] != (auth ? 2 : 0)) {
                 return -1;
+            }
+            if (auth) {
+                final byte[] u = user.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                final byte[] p = password.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                final java.io.ByteArrayOutputStream login = new java.io.ByteArrayOutputStream();
+                login.write(1);
+                login.write(u.length);
+                login.write(u);
+                login.write(p.length);
+                login.write(p);
+                out.write(login.toByteArray());
+                final byte[] status = new byte[2];
+                in.readFully(status);
+                if (status[1] != 0) {
+                    return -1;
+                }
             }
             final byte[] ip = InetAddress.getByName(dcIpv4).getAddress();
             if (ip.length != 4) {
@@ -299,13 +346,17 @@ public final class V2RayTransport {
         }
     }
 
-    /** Starts a {@link TemporaryCore} for {@code config}, or returns null. Blocking. */
+    /**
+     * Starts a {@link TemporaryCore} for {@code config}, or returns null. Blocking. Its port takes
+     * the same credentials as the running core's ({@link #getLocalUser()}); HTTP downloads reach it
+     * through the {@link java.net.Authenticator} installed on first use.
+     */
     public static TemporaryCore startTemporary(V2RayConfig config) {
         try {
             ensureInitialized();
             final int port = findFreePort();
             final CoreController core = Libv2ray.newCoreController(new Callback());
-            core.startLoop(config.buildConfig(port), 0);
+            core.startLoop(config.buildConfig(port, LOCAL_USER, LOCAL_PASSWORD), 0);
             return core.getIsRunning() ? new TemporaryCore(core, port) : null;
         } catch (Throwable e) {
             FileLog.e(e);
@@ -349,6 +400,38 @@ public final class V2RayTransport {
                 Libv2ray.initCoreEnv(ApplicationLoader.applicationContext.getFilesDir().getAbsolutePath(), "");
                 initialized = true;
             }
+        }
+    }
+
+    private static boolean authenticatorInstalled;
+
+    /**
+     * A {@link java.net.Proxy} for HTTP downloads through a local core's port. Java's SOCKS client
+     * takes the port's credentials from the default {@link java.net.Authenticator}, which answers
+     * only for SOCKS5 on this phone's loopback address (Parvagram sets no other authenticator).
+     */
+    public static java.net.Proxy localSocks(int port) {
+        synchronized (lock) {
+            if (!authenticatorInstalled) {
+                java.net.Authenticator.setDefault(new LocalSocksAuthenticator());
+                authenticatorInstalled = true;
+            }
+        }
+        return new java.net.Proxy(java.net.Proxy.Type.SOCKS, new java.net.InetSocketAddress("127.0.0.1", port));
+    }
+
+    static final class LocalSocksAuthenticator extends java.net.Authenticator {
+        @Override
+        protected java.net.PasswordAuthentication getPasswordAuthentication() {
+            return credentialsFor(getRequestingProtocol(), getRequestingSite(), getRequestingHost());
+        }
+
+        static java.net.PasswordAuthentication credentialsFor(String protocol, InetAddress site, String host) {
+            if (protocol == null || !protocol.toUpperCase(java.util.Locale.US).startsWith("SOCKS")) {
+                return null;
+            }
+            final boolean loopback = site != null ? site.isLoopbackAddress() : "127.0.0.1".equals(host) || "localhost".equals(host);
+            return loopback ? new java.net.PasswordAuthentication(LOCAL_USER, LOCAL_PASSWORD.toCharArray()) : null;
         }
     }
 

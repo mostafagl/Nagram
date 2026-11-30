@@ -32,6 +32,11 @@ public class ParvaChatsSettingsActivity extends ParvaPageActivity {
         header(R.string.ParvaMessagesHeader);
         link("messageButtons", R.string.MessageButtonsTitle, R.string.MessageButtonsInfo, () -> presentFragment(new MessageButtonsActivity()));
         link("favorites", R.string.FavoriteMessagesTitle, R.string.FavoriteMessagesInfo, () -> presentFragment(new FavoriteMessagesActivity()));
+        check("longVideoMessages", R.string.LongVideoMessages, R.string.LongVideoMessagesInfo,
+                () -> NekoConfig.longVideoMessages, v -> {
+                    NekoConfig.longVideoMessages = v;
+                    NekoConfig.putBoolean("longVideoMessages", v);
+                });
         check("ShowMessageEditHistory", R.string.ShowMessageEditHistory, R.string.ShowMessageEditHistoryNotice,
                 () -> NaConfig.INSTANCE.getShowMessageEditHistory().Bool(), v -> NaConfig.INSTANCE.getShowMessageEditHistory().setConfigBool(v));
         check("ShowDeletedMessages", R.string.ShowDeletedMessages, R.string.ShowDeletedMessagesNotice,

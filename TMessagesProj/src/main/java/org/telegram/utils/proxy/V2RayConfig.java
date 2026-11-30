@@ -48,7 +48,8 @@ public final class V2RayConfig {
             return false;
         }
         final String lower = link.trim().toLowerCase(Locale.US);
-        return lower.startsWith("vless://") || lower.startsWith("vmess://") || lower.startsWith("trojan://") || lower.startsWith("ss://");
+        return lower.startsWith("vless://") || lower.startsWith("vmess://") || lower.startsWith("trojan://") || lower.startsWith("ss://")
+                || lower.startsWith("hysteria2://") || lower.startsWith("hy2://");
     }
 
     @Nullable
@@ -75,14 +76,26 @@ public final class V2RayConfig {
             case "vless":
             case "trojan":
                 return parseUriLink(link, scheme);
+            case "hysteria2":
+            case "hy2":
+                return parseHysteria2(link);
             default:
                 throw new IllegalArgumentException("Unsupported protocol: " + scheme);
         }
     }
 
-    /** Xray config with a SOCKS5 inbound on 127.0.0.1:{@code socksPort}. */
+    /** Xray config with an open SOCKS5 inbound on 127.0.0.1:{@code socksPort} (delay tests only). */
     @NonNull
     public String buildConfig(int socksPort) throws JSONException {
+        return buildConfig(socksPort, null, null);
+    }
+
+    /**
+     * Xray config with a SOCKS5 inbound on 127.0.0.1:{@code socksPort}, requiring
+     * {@code user}/{@code password} (RFC 1929) when both are given.
+     */
+    @NonNull
+    public String buildConfig(int socksPort, String user, String password) throws JSONException {
         final JSONObject config = new JSONObject();
         config.put("log", new JSONObject().put("loglevel", "warning"));
 
@@ -91,7 +104,10 @@ public final class V2RayConfig {
                 .put("listen", "127.0.0.1")
                 .put("port", socksPort)
                 .put("protocol", "socks")
-                .put("settings", new JSONObject().put("auth", "noauth").put("udp", false));
+                .put("settings", user != null && password != null
+                        ? new JSONObject().put("auth", "password").put("udp", false)
+                                .put("accounts", new JSONArray().put(new JSONObject().put("user", user).put("pass", password)))
+                        : new JSONObject().put("auth", "noauth").put("udp", false));
         config.put("inbounds", new JSONArray().put(inbound));
 
         final JSONObject proxy = new JSONObject(outbound.toString()).put("tag", "proxy");
@@ -130,7 +146,7 @@ public final class V2RayConfig {
     /** Human readable protocol name, e.g. "VLESS". */
     @NonNull
     public String getProtocolName() {
-        return "ss".equals(protocol) ? "Shadowsocks" : protocol.toUpperCase(Locale.US);
+        return "ss".equals(protocol) ? "Shadowsocks" : "hysteria2".equals(protocol) ? "Hysteria2" : protocol.toUpperCase(Locale.US);
     }
 
     /** Human readable transport name, e.g. "WebSocket". */
@@ -150,6 +166,8 @@ public final class V2RayConfig {
             case "kcp":
             case "mkcp":
                 return "mKCP";
+            case "quic":
+                return "QUIC";
             default:
                 return "TCP";
         }
@@ -172,8 +190,8 @@ public final class V2RayConfig {
         return links;
     }
 
-    /** Matches vless/vmess/trojan/ss links up to the next whitespace. */
-    public static final java.util.regex.Pattern LINK_PATTERN = java.util.regex.Pattern.compile("(?i)(?<![a-z0-9])(?:vless|vmess|trojan|ss)://[^\\s<>\"'`]+");
+    /** Matches vless/vmess/trojan/ss/hysteria2 links up to the next whitespace. */
+    public static final java.util.regex.Pattern LINK_PATTERN = java.util.regex.Pattern.compile("(?i)(?<![a-z0-9])(?:vless|vmess|trojan|ss|hysteria2|hy2)://[^\\s<>\"'`]+");
 
     /** Drops punctuation that usually follows a link in a sentence rather than belonging to it. */
     @NonNull
@@ -243,6 +261,53 @@ public final class V2RayConfig {
         params.echConfigList = uri.getQueryParameter("ech");
         outbound.put("streamSettings", params.build());
         return new V2RayConfig(link, scheme, host, port, uri.getFragment(), outbound).describe(params);
+    }
+
+    /**
+     * {@code hysteria2://auth@host:port/?sni=..&pinSHA256=..#name} (also {@code hy2://}), for
+     * Xray-core's Hysteria 2 outbound (QUIC, so it needs UDP to the server). Not supported, and
+     * refused here rather than failing later: port hopping ("port1-port2"), salamander
+     * obfuscation, and "insecure" without a pinned certificate (Xray-core removed allowInsecure).
+     */
+    private static V2RayConfig parseHysteria2(String link) throws Exception {
+        final Uri uri = Uri.parse(link);
+        final String host = stripBrackets(uri.getHost());
+        final int port = uri.getPort();
+        String auth = uri.getUserInfo();
+        if (TextUtils.isEmpty(host) || port <= 0) {
+            throw new IllegalArgumentException("Invalid hysteria2 link (port hopping is not supported)");
+        }
+        if (auth == null) {
+            auth = "";
+        }
+        if (!TextUtils.isEmpty(uri.getQueryParameter("obfs"))) {
+            throw new IllegalArgumentException("Hysteria2 obfuscation is not supported");
+        }
+        final String pin = uri.getQueryParameter("pinSHA256");
+        final boolean insecure = "1".equals(uri.getQueryParameter("insecure")) || "true".equalsIgnoreCase(uri.getQueryParameter("insecure"));
+        if (insecure && TextUtils.isEmpty(pin)) {
+            throw new IllegalArgumentException("Hysteria2 with insecure=1 needs pinSHA256");
+        }
+        final String sni = firstNonEmpty(uri.getQueryParameter("sni"), host);
+        final JSONObject tls = new JSONObject()
+                .put("serverName", sni)
+                .put("alpn", new JSONArray().put("h3"));
+        if (!TextUtils.isEmpty(pin)) {
+            tls.put("pinnedPeerCertSha256", pin);
+        }
+        final JSONObject outbound = new JSONObject()
+                .put("protocol", "hysteria")
+                .put("settings", new JSONObject().put("version", 2).put("address", host).put("port", port))
+                .put("streamSettings", new JSONObject()
+                        .put("network", "hysteria")
+                        .put("hysteriaSettings", new JSONObject().put("version", 2).put("auth", auth))
+                        .put("security", "tls")
+                        .put("tlsSettings", tls));
+        final V2RayConfig config = new V2RayConfig(link, "hysteria2", host, port, uri.getFragment(), outbound);
+        config.network = "quic";
+        config.security = "tls";
+        config.sni = sni;
+        return config;
     }
 
     private static V2RayConfig parseVmess(String link) throws Exception {

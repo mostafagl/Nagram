@@ -344,7 +344,7 @@ public class ConnectionsManager extends BaseController {
 
     private boolean ayuGhostShouldSend(TLObject object) {
         // --- 不发送动态已读 ---
-        if (!NekoConfig.sendReadStoryPackets &&
+        if ((!NekoConfig.sendReadStoryPackets || tw.nekomimi.nekogram.helpers.StoryViewWarning.isHiddenUntilClosed()) &&
                 (object instanceof TL_stories.TL_stories_readStories ||
                         object instanceof TL_stories.TL_stories_incrementStoryViews)) {
             return false;
@@ -356,12 +356,7 @@ public class ConnectionsManager extends BaseController {
             return false;
         }
         // --- 不发送已读消息 ---
-        if ((object instanceof TLRPC.TL_messages_readHistory ||
-                        object instanceof TLRPC.TL_messages_readMessageContents ||
-                        object instanceof TLRPC.TL_channels_readHistory ||
-                        object instanceof TLRPC.TL_channels_readMessageContents ||
-                        object instanceof TLRPC.TL_messages_readEncryptedHistory) &&
-                !AyuGhostUtils.getAllowReadPacket()) {
+        if (AyuGhostUtils.isReadReceipt(object) && !AyuGhostUtils.consumeAllowedOnce(object) && !AyuGhostUtils.getAllowReadPacket()) {
             return false;
         }
         return true;
@@ -373,10 +368,7 @@ public class ConnectionsManager extends BaseController {
             onComplete = ayuGhostWrapMarkReadHook(object, onComplete);
         }
         // --- 在线后立即离线 ---
-        if (NekoConfig.sendOfflineAfterOnline &&
-                (object instanceof TLRPC.TL_messages_sendMessage ||
-                        object instanceof TLRPC.TL_messages_sendMedia ||
-                        object instanceof TLRPC.TL_messages_sendMultiMedia)) {
+        if (NekoConfig.sendOfflineAfterOnline && AyuGhostUtils.isOnlineAction(object)) {
             onComplete = ayuGhostWrapOfflineHook(object, onComplete);
         }
         return onComplete;
@@ -384,20 +376,35 @@ public class ConnectionsManager extends BaseController {
 
     private RequestDelegate ayuGhostWrapMarkReadHook(TLObject object, RequestDelegate origCallback) {
         TLRPC.InputPeer peer;
+        TLRPC.InputReplyTo replyTo = null;
+        boolean reaction = false;
         if (object instanceof TLRPC.TL_messages_sendMessage) {
             peer = ((TLRPC.TL_messages_sendMessage) object).peer;
+            replyTo = ((TLRPC.TL_messages_sendMessage) object).reply_to;
         } else if (object instanceof TLRPC.TL_messages_sendMedia) {
             peer = ((TLRPC.TL_messages_sendMedia) object).peer;
+            replyTo = ((TLRPC.TL_messages_sendMedia) object).reply_to;
         } else if (object instanceof TLRPC.TL_messages_sendMultiMedia) {
             peer = ((TLRPC.TL_messages_sendMultiMedia) object).peer;
+            replyTo = ((TLRPC.TL_messages_sendMultiMedia) object).reply_to;
         } else if (object instanceof TLRPC.TL_messages_sendReaction && !((TLRPC.TL_messages_sendReaction) object).reaction.isEmpty()) {
             // Reacting to a message is reading it too (removing a reaction is not).
             peer = ((TLRPC.TL_messages_sendReaction) object).peer;
+            reaction = true;
         } else {
             peer = null;
         }
         if (peer == null) return origCallback;
-        var dialogId = AyuGhostUtils.getDialogId(peer);
+        final long dialogId = AyuGhostUtils.getDialogId(peer);
+        final int topicId = replyTo != null ? replyTo.top_msg_id : 0;
+        if (topicId == 0 && reaction && peer instanceof TLRPC.TL_inputPeerChannel) {
+            final TLRPC.Chat chat = getMessagesController().getChat(peer.channel_id);
+            if (chat != null && chat.forum) {
+                // The topic of a reacted message is not known here; reading the whole forum would
+                // mark every other topic read too.
+                return origCallback;
+            }
+        }
         return (response, error) -> {
             if (origCallback != null) {
                 origCallback.run(response, error);
@@ -406,23 +413,9 @@ public class ConnectionsManager extends BaseController {
                 return; // nothing was sent or reacted to
             }
             getMessagesStorage().getDialogMaxMessageId(dialogId, maxId -> {
-                final TLObject request;
-                if (peer instanceof TLRPC.TL_inputPeerChannel) {
-                    // Channels and supergroups are read with channels.readHistory; messages.readHistory fails for them.
-                    final TLRPC.TL_channels_readHistory channelRead = new TLRPC.TL_channels_readHistory();
-                    final TLRPC.TL_inputChannel channel = new TLRPC.TL_inputChannel();
-                    channel.channel_id = peer.channel_id;
-                    channel.access_hash = peer.access_hash;
-                    channelRead.channel = channel;
-                    channelRead.max_id = maxId;
-                    request = channelRead;
-                } else {
-                    final TLRPC.TL_messages_readHistory read = new TLRPC.TL_messages_readHistory();
-                    read.peer = peer;
-                    read.max_id = maxId;
-                    request = read;
-                }
-                AyuGhostUtils.setAllowReadPacket(true, 1);
+                final TLObject request = AyuGhostUtils.readRequestAfterAction(peer, topicId, maxId);
+                // A permit for exactly this request: another chat's receipt can't use it up.
+                AyuGhostUtils.allowOnce(request);
                 sendRequest(request, (a1, a2) -> {});
             });
         };
@@ -432,7 +425,9 @@ public class ConnectionsManager extends BaseController {
         TL_account.updateStatus offlineRequest = new TL_account.updateStatus();
         offlineRequest.offline = true;
         return (response, error) -> {
-            origCallback.run(response, error);
+            if (origCallback != null) {
+                origCallback.run(response, error);
+            }
             new android.os.Handler().postDelayed(() -> sendRequest(offlineRequest, null), 500);
         };
     }
@@ -817,7 +812,8 @@ public class ConnectionsManager extends BaseController {
                         proxySettings.getSecret());
             } else if (proxySettings.getType() == ProxySettings.Type.V2RAY) {
                 int localPort = V2RayTransport.start(proxySettings.getSecret());
-                native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9, "", "", "");
+                native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9,
+                        V2RayTransport.getLocalUser(), V2RayTransport.getLocalPassword(), "");
             } else {
                 native_setProxySettings(currentAccount, proxySettings.getAddress(), proxySettings.getPort(),
                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
@@ -1185,8 +1181,8 @@ public class ConnectionsManager extends BaseController {
                 int localPort = V2RayTransport.start(secret);
                 address = "127.0.0.1";
                 port = localPort != 0 ? localPort : 9;
-                username = "";
-                password = "";
+                username = V2RayTransport.getLocalUser();
+                password = V2RayTransport.getLocalPassword();
                 secret = "";
             } else {
                 V2RayTransport.stop();
