@@ -26,7 +26,9 @@ ALT_API = (21724, "3e0cb5efcd52300aec5994fdfc5bdc16")
 
 def client_for(session=""):
     client = TelegramClient(StringSession(session), API_ID, API_HASH)
-    client.session.set_dc(*TEST_DC)
+    if not session:
+        # A saved session keeps the test DC it logged in on.
+        client.session.set_dc(*TEST_DC)
     return client
 
 
