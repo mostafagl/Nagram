@@ -176,11 +176,15 @@ def shot(name):
 
 class Check:
     results = []
+    # Basic app health and core messaging: a release must not be published when one fails.
+    critical_failed = []
 
     @staticmethod
-    def record(name, ok, detail=""):
+    def record(name, ok, detail="", critical=False):
         Check.results.append((name, ok, detail))
-        log(("PASS" if ok else "FAIL") + ": " + name + (" -- " + detail if detail else ""))
+        log(("PASS" if ok else "FAIL") + (" [critical]" if critical else "") + ": " + name + (" -- " + detail if detail else ""))
+        if critical and not ok:
+            Check.critical_failed.append(name)
         return ok
 
     @staticmethod

@@ -160,6 +160,17 @@ def p03_proxy_list():
     labels = texts()
     Check.record("proxy list has the V2Ray rows", all(any(s in l for l in labels) for s in ("Add V2Ray config", "Import From Clipboard", "V2Ray subscriptions")),
                  " | ".join(labels[:25]))
+    back()
+
+
+@phase
+def p13_proxy_ping_all():
+    # Runs late: pinging every config starts V2Ray cores, which has taken the emulator down
+    # before; nothing that matters more may depend on it.
+    n = find(r"^Proxy Settings$")
+    if n:
+        tap(n)
+    wait(r"Use Proxy", 10)
     t = find(r"Test ping of all")
     if not t:
         swipe_up()
@@ -305,7 +316,7 @@ def p05_login():
             state["phone"] = "+" + phone
             Check.record("log in on the test DC (%s)" % ("through V2Ray" if state["v2ray_connected"] else "direct"), True, phone)
             return
-    Check.record("log in on the test DC", False)
+    Check.record("log in on the test DC", False, critical=True)
 
 
 def peer(*args, timeout=180):
@@ -327,6 +338,63 @@ def p06_peer_messages():
     state["peer"] = session if ok else None
     time.sleep(8)
     Check.record("peer sends, edits and deletes messages", ok)
+
+
+@phase
+def p06b_app_sends_message():
+    """The most basic thing a messenger does: a message typed in the app reaches the other side."""
+    if not state["peer"]:
+        Check.record("app sends a text message", False, "no peer", critical=True)
+        return
+    open_peer_chat()
+    text = "Sent from Parvagram %04d" % random.randint(0, 9999)
+    field = find(r"^Message$", None, cls="EditText") or next((x for x in dump() if "EditText" in x.cls), None)
+    if not field:
+        Check.record("app sends a text message", False, "no message field", critical=True)
+        return
+    tap_xy(field.cx, field.cy)
+    type_text(text)
+    time.sleep(1)
+    send = find(r"^Send$")
+    if send:
+        tap(send)
+    else:
+        key("KEYCODE_ENTER")
+    time.sleep(3)
+    shot("app_sent_message")
+    received = peer("expect", state["peer"], state["phone"], text, "60", timeout=120)
+    errors = logcat(r"ParvaRpc", 20)
+    shot("app_sent_message_after")
+    Check.record("app sends a text message (the other account receives it)", received, " | ".join(errors)[:600], critical=True)
+    back()
+
+
+@phase
+def p06c_privacy_settings():
+    """Privacy settings load from the server and open."""
+    if not state["logged_in"]:
+        Check.record("privacy settings open", False, "not logged in", critical=True)
+        return
+    open_settings()
+    n = find(r"^Privacy and Security$")
+    for _ in range(6):
+        if n:
+            break
+        swipe_up()
+        n = find(r"^Privacy and Security$")
+    tap(n)
+    time.sleep(4)
+    last = wait(r"^Last Seen & Online$|^Last Seen$", 10)
+    shot("privacy_settings")
+    if last:
+        tap(last)
+    opened = wait(r"Who can see my|Everybody|My Contacts|Nobody", 15)
+    shot("privacy_last_seen")
+    Check.record("privacy settings load and the last-seen screen opens", opened is not None,
+                 " | ".join(logcat(r"ParvaRpc", 10))[:400], critical=True)
+    for _ in range(3):
+        back()
+        time.sleep(1)
 
 
 def open_peer_chat():
@@ -530,20 +598,30 @@ def main():
     apk = sys.argv[1]
     log("installing", apk, adb("install", "-r", "-g", apk, timeout=300).strip()[-200:])
     adb("logcat", "-c")
-    for p in (p01_launch, p02_vless_link, p03_proxy_list, p04_subscription, p05_login, p06_peer_messages,
-              p07_chat_history, p08_chat_preview, p09_background, p10_persian_nconfig, p11_font_and_bubbles, p12_v2ray_sheet_fa):
+    # Logging in, sending and the settings come before the heavy V2Ray phases (ping all,
+    # subscriptions), which have taken the emulator down before.
+    for p in (p01_launch, p02_vless_link, p03_proxy_list, p05_login, p06_peer_messages, p06b_app_sends_message,
+              p06c_privacy_settings, p07_chat_history, p08_chat_preview, p09_background, p13_proxy_ping_all,
+              p04_subscription, p10_persian_nconfig, p11_font_and_bubbles, p12_v2ray_sheet_fa):
         p()
         if not app_alive():
             log("app not running after", p.__name__)
             crash = logcat(r"FATAL EXCEPTION|AndroidRuntime|libc|DEBUG", 60)
             log("\n".join(crash))
             if any("FATAL EXCEPTION" in l for l in crash):
-                Check.record("no crash during " + p.__name__, False)
+                Check.record("no crash during " + p.__name__, False, critical=True)
             adb("logcat", "-c")
             launch()
     with open(os.path.join(OUT, "logcat.txt"), "w") as f:
         f.write(adb("logcat", "-d", "-v", "threadtime", timeout=120))
+    try:
+        log("\n".join(logcat(r"ParvaRpc", 40)))
+    except Exception as e:  # noqa
+        log("logcat failed:", e)
     ok = Check.summary()
+    if Check.critical_failed:
+        log("CRITICAL FAILURES: " + "; ".join(Check.critical_failed))
+        sys.exit(2)
     sys.exit(0 if ok else 1)
 
 

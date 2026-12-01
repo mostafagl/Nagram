@@ -11,5 +11,7 @@ mkdir -p "$UITEST_OUT"
 python3 bin/scripts/uitest/run_tests.py "$APK"
 STATUS=$?
 echo "UI test exit status: $STATUS"
-# The report decides; the job itself only fails on infrastructure errors.
+# Exit 2: a critical check failed (app health, login, sending a message, privacy settings):
+# the job fails and the build is not published. Other failures are in the report only.
+[ "$STATUS" = "2" ] && exit 1
 exit 0

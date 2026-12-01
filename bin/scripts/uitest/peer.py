@@ -91,6 +91,23 @@ async def send(session_file, app_phone, text):
     await client.disconnect()
 
 
+async def expect(session_file, app_phone, text, seconds):
+    """Waits until the app's account has sent a message containing text; exit 1 if it never comes."""
+    client = client_for(open(session_file).read().strip())
+    await client.connect()
+    user = await target(client, app_phone)
+    for _ in range(int(seconds) // 3):
+        async for m in client.iter_messages(user, limit=10):
+            if m.out is False and m.message and text in m.message:
+                print("peer received:", m.message)
+                await client.disconnect()
+                return
+        await asyncio.sleep(3)
+    print("peer never received:", text)
+    await client.disconnect()
+    sys.exit(1)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "login":
@@ -99,3 +116,5 @@ if __name__ == "__main__":
         asyncio.run(chat(sys.argv[2], sys.argv[3]))
     elif cmd == "send":
         asyncio.run(send(sys.argv[2], sys.argv[3], sys.argv[4]))
+    elif cmd == "expect":
+        asyncio.run(expect(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else 60))

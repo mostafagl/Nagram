@@ -588,6 +588,11 @@ public class ConnectionsManager extends BaseController {
                         if (BuildVars.LOGS_ENABLED && error.code != -2000) {
                             FileLog.e(object + " got error " + error.code + " " + error.text);
                         }
+                        if (error.code != -2000) {
+                            // Method name and server error only (no content): lets a test or a bug
+                            // report see why a request failed, also in release builds.
+                            android.util.Log.w("ParvaRpc", object.getClass().getSimpleName() + " " + error.code + " " + error.text);
+                        }
                         if (NaConfig.INSTANCE.getShowRPCError().Bool()) {
                             ErrorDatabase.showErrorToast(object, errorText);
                         }

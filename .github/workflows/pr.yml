@@ -386,6 +386,9 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - build
+      # A build whose UI test failed a critical check (app health, login, sending a message,
+      # privacy settings) is never published, not even as a pre-release.
+      - uitest
     # Only builds signed with the app's key: anything else couldn't update the installed app.
     if: needs.build.outputs.stable_key == 'true' && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost'
     permissions:
