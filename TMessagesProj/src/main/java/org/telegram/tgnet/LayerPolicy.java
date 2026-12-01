@@ -28,6 +28,8 @@ public final class LayerPolicy {
     private static final String PREFS = "parva_layer";
     private static final String KEY_FALLBACK_UNTIL = "fallback_until";
     private static final String KEY_FALLBACK_FOR = "fallback_for_layer";
+    private static final String KEY_DECLARED = "declared_layer_";
+    private static long pendingRedeclare;
 
     private static long fallbackUntil = -1;
     private static boolean loaded;
@@ -72,6 +74,40 @@ public final class LayerPolicy {
         } catch (Exception ignore) {
         }
         return true;
+    }
+
+    /**
+     * The layer for {@code account}'s native init. tgnet only sends initConnection again when the app
+     * version changes, so when the layer differs from the one this account last declared, the init
+     * versions are reset (see {@link ConnectionsManager#native_setLayer}) right after init.
+     */
+    public static synchronized int layerToDeclare(int account) {
+        final int layer = current();
+        try {
+            final SharedPreferences p = prefs();
+            final String key = KEY_DECLARED + account;
+            if (p.getInt(key, layer) != layer) {
+                pendingRedeclare |= 1L << Math.min(account, 63);
+            }
+            p.edit().putInt(key, layer).apply();
+        } catch (Exception ignore) {
+        }
+        return layer;
+    }
+
+    /** Whether {@code account} must declare its layer again (the layer changed since it last did). Clears the mark. */
+    public static synchronized boolean takeRedeclare(int account) {
+        final long bit = 1L << Math.min(account, 63);
+        final boolean r = (pendingRedeclare & bit) != 0;
+        pendingRedeclare &= ~bit;
+        return r;
+    }
+
+    /** Requests whose payload is freed once serialized can't be sent again from here. */
+    public static boolean isResendable(TLObject object) {
+        return !(object instanceof TLRPC.TL_upload_saveFilePart || object instanceof TLRPC.TL_upload_saveBigFilePart
+                || object instanceof TLRPC.TL_messages_sendEncrypted || object instanceof TLRPC.TL_messages_sendEncryptedFile
+                || object instanceof TLRPC.TL_messages_sendEncryptedMultiMedia || object instanceof TLRPC.TL_messages_sendEncryptedService);
     }
 
     /** Whether a request that failed with CONNECTION_LAYER_INVALID may be sent again on the fallback layer. */

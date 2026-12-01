@@ -243,7 +243,8 @@ def p04_subscription():
 
 def untestable_reason():
     """Why a check that needs a logged-in account could not run, or None if it could."""
-    if not state.get("peer_session_ready"):
+    # Only the test DC refusing its own login code counts; a crash or lost network is a failure.
+    if not state.get("peer_session_ready") and state.get("test_dc_code_rejected"):
         return "COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result"
     return None
 
@@ -367,6 +368,8 @@ def p05_login():
 def peer(*args, timeout=180):
     r = subprocess.run([sys.executable, os.path.join(HERE, "peer.py"), *args], capture_output=True, timeout=timeout, text=True)
     log("peer", args[0], "->", r.returncode, r.stdout.strip()[-400:], r.stderr.strip()[-800:])
+    if "PhoneCodeInvalidError" in r.stderr:
+        state["test_dc_code_rejected"] = True
     return r.returncode == 0
 
 

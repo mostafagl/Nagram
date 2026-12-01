@@ -68,6 +68,25 @@ public class LayerFallbackTest {
         assertEquals(TLRPC.LAYER, context.getSharedPreferences("parva_layer", Context.MODE_PRIVATE).getInt("fallback_for_layer", 0));
     }
 
+    @Test public void redeclaresAfterRestartOnlyWhenTheLayerChanged() {
+        Context context = ApplicationProvider.getApplicationContext();
+        ApplicationLoader.applicationContext = context;
+        android.content.SharedPreferences p = context.getSharedPreferences("parva_layer", Context.MODE_PRIVATE);
+        p.edit().clear().commit();
+        int layer = LayerPolicy.layerToDeclare(7);
+        assertFalse("first start: nothing declared before", LayerPolicy.takeRedeclare(7));
+        p.edit().putInt("declared_layer_7", layer - 1).commit();
+        assertEquals(layer, LayerPolicy.layerToDeclare(7));
+        assertTrue(LayerPolicy.takeRedeclare(7));
+        assertFalse("mark is cleared", LayerPolicy.takeRedeclare(7));
+    }
+
+    @Test public void freedPayloadsAreNotResent() {
+        assertFalse(LayerPolicy.isResendable(new TLRPC.TL_upload_saveFilePart()));
+        assertFalse(LayerPolicy.isResendable(new TLRPC.TL_messages_sendEncrypted()));
+        assertTrue(LayerPolicy.isResendable(new TLRPC.TL_messages_sendMessage()));
+    }
+
     @Test public void readsLayer233Dialogs() {
         SerializedData d = new SerializedData();
         d.writeInt32(0x15ba6c40); // messages.dialogs#15ba6c40 dialogs messages chats users

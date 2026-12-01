@@ -3853,10 +3853,8 @@ void ConnectionsManager::setRegId(std::string regId) {
 
 void ConnectionsManager::setLayer(int32_t layer) {
     scheduleTask([&, layer] {
-        if (currentLayer == layer) {
-            return;
-        }
-        if (LOGS_ENABLED) DEBUG_D("switch api layer %d -> %d", currentLayer, layer);
+        // Also for the same layer: a restored session may still speak the one declared before.
+        if (LOGS_ENABLED) DEBUG_D("declare api layer %d (was %d)", layer, currentLayer);
         currentLayer = layer;
         // Every datacenter must send initConnection again, wrapped in the new layer.
         for (auto & datacenter : datacenters) {

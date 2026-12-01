@@ -407,3 +407,20 @@ With *Toast all RPC errors* on, the failing account showed `help.getAppConfig: C
   - Stable promotion stays manual.
   - Crashes and real failures still exit 2 and block.
 - **Device-only:** the actual fallback against the production server.
+
+Follow-up from review:
+
+- **Layer stays declared across restarts.** tgnet re-sends `initConnection` only on an app version change. So when an account's layer differs from the one it last declared (stored per account), it is declared again right after native init. This is what makes the 3-day retry of 234 actually reach the server. `setLayer` now always resets the init versions.
+- **Resent requests don't repeat side effects.**
+  - They use the caller's unwrapped callback, so ghost hooks don't run twice.
+  - Upload parts and secret-chat sends are not resent, because their payload is freed after serialization. Their own retry paths handle them.
+- **The UI-test "untestable" result is narrower.** It applies only when the peer login failed with `PhoneCodeInvalidError`. A crash or network loss stays a failure.
+- **Device checklist:**
+  - A `CONNECTION_LAYER_INVALID` toast may appear once (with *Toast all RPC errors* on); after that, sends work.
+  - Old red "!" messages need a manual resend.
+  - On both accounts, check that:
+    - the chat list loads;
+    - pinned chats show;
+    - messages received while offline arrive;
+    - privacy rows open;
+    - forum topic lists load. `getForumTopics` is sent in its 234 form.

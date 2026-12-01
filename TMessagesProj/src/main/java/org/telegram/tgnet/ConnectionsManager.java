@@ -295,7 +295,7 @@ public class ConnectionsManager extends BaseController {
         if (getUserConfig().getCurrentUser() != null) {
             userPremium = getUserConfig().getCurrentUser().premium;
         }
-        init(BuildConfig.VERSION_CODE, LayerPolicy.current(), NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
+        init(BuildConfig.VERSION_CODE, LayerPolicy.layerToDeclare(currentAccount), NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
     }
 
     private String getRegId() {
@@ -536,6 +536,8 @@ public class ConnectionsManager extends BaseController {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
+        // The caller's own callback: a request sent again must not get the ghost hooks twice.
+        final RequestDelegate onCompleteUnwrapped = onCompleteOrig;
         // start request hook
         {
             // --- 不发送在线状态 ---
@@ -623,8 +625,10 @@ public class ConnectionsManager extends BaseController {
                         if (LayerPolicy.onLayerRejected()) {
                             switchAllAccountsToLayer(LayerPolicy.FALLBACK_LAYER);
                         }
-                        if (LayerPolicy.mayResend()) {
-                            sendRequest(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate);
+                        // Upload parts and secret-chat sends free their data once serialized: their own
+                        // retry paths send them again.
+                        if (LayerPolicy.isResendable(object) && LayerPolicy.mayResend()) {
+                            sendRequest(object, onCompleteUnwrapped, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate);
                             return;
                         }
                     }
@@ -872,6 +876,10 @@ public class ConnectionsManager extends BaseController {
         }
 
         native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
+        if (LayerPolicy.takeRedeclare(currentAccount)) {
+            // The saved session still speaks the layer declared before the restart.
+            native_setLayer(currentAccount, layer);
+        }
         checkConnection();
     }
 
@@ -1298,7 +1306,10 @@ public class ConnectionsManager extends BaseController {
         android.util.Log.w("ParvaRpc", "server rejected layer " + TLRPC.LAYER + ", using layer " + layer);
         synchronized (ConnectionsManager.class) {
             for (int i = 0; i < Instance.size(); i++) {
-                native_setLayer(Instance.keyAt(i), layer);
+                final int account = Instance.keyAt(i);
+                LayerPolicy.layerToDeclare(account);
+                LayerPolicy.takeRedeclare(account);
+                native_setLayer(account, layer);
             }
         }
     }
