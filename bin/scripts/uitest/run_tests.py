@@ -153,8 +153,12 @@ def open_login_menu():
 
 @phase
 def p03_proxy_list():
-    open_login_menu()
-    tap(r"^Proxy$")
+    if state["logged_in"]:
+        launch()
+        tap(r"^Proxy Settings$")
+    else:
+        open_login_menu()
+        tap(r"^Proxy$")
     wait(r"Proxy Settings|Use Proxy", 10)
     shot("proxy_list")
     labels = texts()
@@ -366,6 +370,29 @@ def p06b_app_sends_message():
     errors = logcat(r"ParvaRpc", 20)
     shot("app_sent_message_after")
     Check.record("app sends a text message (the other account receives it)", received, " | ".join(errors)[:600], critical=True)
+    back()
+
+
+@phase
+def p06d_send_through_v2ray():
+    """The same as p06b, with Telegram going through the local V2Ray core (password-protected port)."""
+    if not state["peer"] or not state["v2ray_connected"]:
+        Check.record("app sends a message through V2Ray", False, "no peer or V2Ray not connected")
+        return
+    launch()
+    open_peer_chat()
+    text = "Sent through V2Ray %04d" % random.randint(0, 9999)
+    field = find(r"^Message$", None, cls="EditText") or next((x for x in dump() if "EditText" in x.cls), None)
+    tap_xy(field.cx, field.cy)
+    type_text(text)
+    send = find(r"^Send$")
+    if send:
+        tap(send)
+    time.sleep(3)
+    received = peer("expect", state["peer"], state["phone"], text, "90", timeout=150)
+    shot("app_sent_through_v2ray")
+    Check.record("app sends a message through V2Ray (the other account receives it)", received,
+                 " | ".join(logcat(r"ParvaRpc", 20))[:600])
     back()
 
 
@@ -600,24 +627,40 @@ def main():
     adb("logcat", "-c")
     # Logging in, sending and the settings come before the heavy V2Ray phases (ping all,
     # subscriptions), which have taken the emulator down before.
-    for p in (p01_launch, p02_vless_link, p03_proxy_list, p05_login, p06_peer_messages, p06b_app_sends_message,
-              p06c_privacy_settings, p07_chat_history, p08_chat_preview, p09_background, p13_proxy_ping_all,
-              p04_subscription, p10_persian_nconfig, p11_font_and_bubbles, p12_v2ray_sheet_fa):
+    # Core messaging first, over a direct connection: logging in, the peer chat, a message sent
+    # from the app and the privacy settings. Then V2Ray (connect, send through it), then the heavy
+    # proxy phases (ping all, subscriptions), which have taken the emulator down before.
+    for p in (p01_launch, p05_login, p06_peer_messages, p06b_app_sends_message, p06c_privacy_settings,
+              p07_chat_history, p08_chat_preview, p09_background, p02_vless_link, p06d_send_through_v2ray,
+              p03_proxy_list, p13_proxy_ping_all, p04_subscription, p10_persian_nconfig, p11_font_and_bubbles,
+              p12_v2ray_sheet_fa):
         p()
-        if not app_alive():
-            log("app not running after", p.__name__)
-            crash = logcat(r"FATAL EXCEPTION|AndroidRuntime|libc|DEBUG", 60)
-            log("\n".join(crash))
-            if any("FATAL EXCEPTION" in l for l in crash):
-                Check.record("no crash during " + p.__name__, False, critical=True)
-            adb("logcat", "-c")
-            launch()
-    with open(os.path.join(OUT, "logcat.txt"), "w") as f:
-        f.write(adb("logcat", "-d", "-v", "threadtime", timeout=120))
+        try:
+            if not app_alive():
+                log("app not running after", p.__name__)
+                crash = logcat(r"FATAL EXCEPTION|AndroidRuntime|libc|DEBUG", 60)
+                log("\n".join(crash))
+                if any("FATAL EXCEPTION" in l for l in crash):
+                    Check.record("no crash during " + p.__name__, False, "\n".join(crash)[-1500:], critical=True)
+                adb("logcat", "-c")
+                launch()
+        except Exception as e:  # noqa  adb itself stopped answering: the emulator is gone
+            Check.record("emulator still answers after " + p.__name__, False, str(e), critical=True)
+            break
+    try:
+        with open(os.path.join(OUT, "logcat.txt"), "w") as f:
+            f.write(adb("logcat", "-d", "-v", "threadtime", timeout=120))
+    except Exception as e:  # noqa
+        log("logcat dump failed:", e)
     try:
         log("\n".join(logcat(r"ParvaRpc", 40)))
     except Exception as e:  # noqa
         log("logcat failed:", e)
+    # A critical check that never ran is a failure, not a pass.
+    names = [n for n, _, _ in Check.results]
+    for required in ("log in on the test DC", "app sends a text message", "privacy settings"):
+        if not any(n.startswith(required) for n in names):
+            Check.record(required + " (did not run)", False, critical=True)
     ok = Check.summary()
     if Check.critical_failed:
         log("CRITICAL FAILURES: " + "; ".join(Check.critical_failed))
