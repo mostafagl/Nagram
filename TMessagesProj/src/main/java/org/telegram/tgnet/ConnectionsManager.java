@@ -578,6 +578,12 @@ public class ConnectionsManager extends BaseController {
                             if (BuildVars.DEBUG_PRIVATE_VERSION) {
                                 throw e2;
                             }
+                            // As upstream, the request then gets no callback at all (it stays pending):
+                            // name the method so a hanging send or screen can be traced from a bug report.
+                            android.util.Log.w("ParvaRpc", object.getClass().getSimpleName() + " response parse failed: " + e2.getClass().getSimpleName());
+                            if (NaConfig.INSTANCE.getShowRPCError().Bool()) {
+                                ErrorDatabase.showErrorToast(object, "RESPONSE_PARSE_FAILED");
+                            }
                             FileLog.fatal(e2);
                             return;
                         }

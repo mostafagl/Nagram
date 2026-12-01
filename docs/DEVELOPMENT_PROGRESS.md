@@ -341,3 +341,43 @@ Report items implemented:
 Not done in this round (report priorities 2/3/5/6/8): in-app speed benchmark, adaptive transfer budget, degradation-triggered switching, single-core batch probing, DNS/IP cache, anti-DPI fragment options, calls through the proxy. They need device measurements first.
 
 Widget engine crash (found by the emulator smoke test on the 13.3.1 build): 13.3.1 preloads the widget engine in an app zygote (`WidgetEnginePreload`), where there is no application context. Parvagram's `BuildVars` static block reads `ApplicationLoader.applicationContext`, and the 13.2.2 sync had replaced upstream's `BuildConfig.DEBUG_PRIVATE_VERSION` with `BuildVars.DEBUG_PRIVATE_VERSION` in the twidget package, so the widget process died with `ExceptionInInitializerError` (this is most likely also the "widget process dies after ~1 s" seen after the 13.2.2 sync). Fix: a real `BuildConfig.DEBUG_PRIVATE_VERSION` field (false), upstream's `BuildConfig` references restored in the twidget package, and `BuildVars` tolerates a missing context. The unit test failure seen on the way (ManualProxyChecksTest, UnsatisfiedLinkError) came from a NaConfig migration placed in NekoConfig's load path; it now runs at runtime (`NekoConfig.migrateStoryReadSwitch`).
+
+## Send failure (red "!") and privacy rows after 13.3.1 — investigation, December 2026
+
+User report: after installing 13.3.1, messages and video messages fail (red "!") and privacy rows don't open. Both accounts failed at first; later one recovered and the other did not. The user connects through a VPN, not the app's proxy. Another client on the same connection sends fine.
+
+### Checked between the last good release (`3636b87ac`, 13.2.2) and 13.3.1 (`21cba7f58`)
+
+| Area | Finding |
+|---|---|
+| Send and privacy code (`SendMessagesHelper`, `ContactsController`, `PrivacySettingsActivity`) | Unchanged. |
+| TL schema (`TLRPC`, `tl/*`) | Identical to upstream 13.3.1, except Nagram's own non-wire helpers. |
+| Native tgnet | No change between the two releases. |
+| Captcha and Play Integrity paths | Unchanged. |
+| Ghost filter | Drops only read receipts and story views, never sends. |
+| V2Ray SOCKS credentials | Used only when a V2Ray proxy is active. |
+| DB 181→182 | Only creates `onchain_offer_intents`. |
+
+**No client-side regression was found.**
+
+### CI cannot test login, send or privacy right now
+
+The Telegram test DC accepts `auth.sendCode` (`SentCodeTypeSms`, length 5) but rejects the documented code (the DC digit repeated) with `PHONE_CODE_INVALID`. This held for:
+- the app;
+- Telethon with api_id 4 and with the Telegram X api_id;
+- DC 1, 2 and 3;
+- code lengths 5 and 6.
+
+Why the server refuses is not known. The UI test now reports these checks as "could not be tested". They still block publishing. Until then, send and privacy are **device-only**, not CI-verified.
+
+### Diagnostics added
+
+When a server response can't be parsed, upstream drops the callback, so the request stays pending forever. That path now:
+- logs `ParvaRpc <Method> response parse failed`;
+- shows `RESPONSE_PARSE_FAILED` with *Toast all RPC errors* on.
+
+Server errors were already logged as `ParvaRpc <Method> <code> <text>`.
+
+Root cause is open, pending device evidence:
+- the RPC error text from the failing account;
+- whether 13.2.2 or the official app sends on that account at the same moment.

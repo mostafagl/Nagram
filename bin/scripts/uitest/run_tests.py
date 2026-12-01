@@ -241,6 +241,13 @@ def p04_subscription():
     back()
 
 
+def untestable_reason():
+    """Why a check that needs a logged-in account could not run, or None if it could."""
+    if not state.get("peer_session_ready"):
+        return "COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result"
+    return None
+
+
 @phase
 def p00_test_dc_scheme():
     """Whether the test DC accepts its documented login code at all (Telethon, no app involved)."""
@@ -251,7 +258,8 @@ def p00_test_dc_scheme():
             ok = True
             break
     state["peer_session_ready"] = ok
-    Check.record("test DC login works with Telethon (code = DC digit x5)", ok)
+    Check.record("test DC login works with Telethon (code = DC digit x5)", ok,
+                 "" if ok else "the test DC rejects the code; login, send and privacy cannot be tested in CI")
 
 
 @phase
@@ -353,7 +361,7 @@ def p05_login():
             state["phone"] = "+" + phone
             Check.record("log in on the test DC (%s)" % ("through V2Ray" if state["v2ray_connected"] else "direct"), True, phone)
             return
-    Check.record("log in on the test DC", False, critical=True)
+    Check.record("log in on the test DC", False, untestable_reason() or "", critical=True)
 
 
 def peer(*args, timeout=180):
@@ -382,7 +390,7 @@ def p06_peer_messages():
 def p06b_app_sends_message():
     """The most basic thing a messenger does: a message typed in the app reaches the other side."""
     if not state["peer"]:
-        Check.record("app sends a text message", False, "no peer", critical=True)
+        Check.record("app sends a text message", False, untestable_reason() or "no peer", critical=True)
         return
     open_peer_chat()
     text = "Sent from Parvagram %04d" % random.randint(0, 9999)
@@ -434,7 +442,7 @@ def p06d_send_through_v2ray():
 def p06c_privacy_settings():
     """Privacy settings load from the server and open."""
     if not state["logged_in"]:
-        Check.record("privacy settings open", False, "not logged in", critical=True)
+        Check.record("privacy settings open", False, untestable_reason() or "not logged in", critical=True)
         return
     open_settings()
     n = find(r"^Privacy and Security$")

@@ -19,71 +19,23 @@ from telethon.tl.types import InputPhoneContact
 API_ID = 4
 API_HASH = "014b35b6184100b085b0d0572f9b5103"
 TEST_DC = (2, "149.154.167.40", 80)
-# Telegram X's public api credentials (BuildVars.TGX_APP_ID), to tell an api_id restriction
-# on the test DC apart from a changed code scheme.
-ALT_API = (21724, "3e0cb5efcd52300aec5994fdfc5bdc16")
 
 
 def client_for(session=""):
     client = TelegramClient(StringSession(session), API_ID, API_HASH)
-    if not session:
-        # A saved session keeps the test DC it logged in on.
-        client.session.set_dc(*TEST_DC)
+    client.session.set_dc(*TEST_DC)
     return client
 
 
-# Test DC addresses by number: a 99966X number lives on test DC X.
-TEST_DCS = {1: "149.154.175.10", 2: "149.154.167.40", 3: "149.154.175.117"}
-
-
 async def login(phone, session_file):
-    attempts = [(phone, API_ID, API_HASH), (phone, ) + ALT_API]
-    for dc in (1, 3):
-        attempts.append((phone[:5] + str(dc) + phone[6:], API_ID, API_HASH))
-    for number, api_id, api_hash in attempts:
-        try:
-            await login_with(number, session_file, api_id, api_hash)
-            return
-        except SystemExit as e:
-            print("dc", number[5], "api_id", api_id, "->", e, flush=True)
-        except errors.RPCError as e:
-            print("dc", number[5], "api_id", api_id, "->", type(e).__name__, e, flush=True)
-    raise SystemExit("test DC login failed on every DC and api_id")
-
-
-async def login_with(phone, session_file, api_id, api_hash):
-    client = TelegramClient(StringSession(""), api_id, api_hash)
-    dc = int(phone[5])
-    client.session.set_dc(dc, TEST_DCS[dc], 80)
+    client = client_for()
     await client.connect()
-    sent = await client.send_code_request(phone)
-    # Log what the test DC actually sent (type and length): the documented scheme is the DC
-    # digit repeated, but the length follows the sent code type, so try that length first.
-    length = getattr(sent.type, "length", 0) or 5
-    print("sent code:", type(sent.type).__name__, "length", getattr(sent.type, "length", None),
-          "next", type(sent.next_type).__name__ if sent.next_type else None, flush=True)
-    candidates = []
-    for n in (length, 5, 6):
-        if phone[5] * n not in candidates:
-            candidates.append(phone[5] * n)
-    signed = False
-    for code in candidates:
-        try:
-            await client.sign_in(phone, code=code, phone_code_hash=sent.phone_code_hash)
-            signed = True
-        except errors.PhoneNumberUnoccupiedError:
-            await client.sign_up(code=code, first_name="Peer", last_name="Tester",
-                                 phone_code_hash=sent.phone_code_hash)
-            signed = True
-        except errors.PhoneCodeInvalidError:
-            print("code of length", len(code), "rejected", flush=True)
-            continue
-        print("signed in with a code of length", len(code), flush=True)
-        break
-    if not signed:
-        await client.disconnect()
-        raise SystemExit("test DC rejected every code candidate")
-    print("signed in with api_id", api_id, flush=True)
+    await client.send_code_request(phone)
+    code = phone[5] * 5  # test DC codes: the DC digit five times
+    try:
+        await client.sign_in(phone, code=code)
+    except errors.PhoneNumberUnoccupiedError:
+        await client.sign_up(code=code, first_name="Peer", last_name="Tester")
     me = await client.get_me()
     with open(session_file, "w") as f:
         f.write(client.session.save())
