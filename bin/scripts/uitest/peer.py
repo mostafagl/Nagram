@@ -30,12 +30,32 @@ def client_for(session=""):
 async def login(phone, session_file):
     client = client_for()
     await client.connect()
-    await client.send_code_request(phone)
-    code = phone[5] * 5  # test DC codes: the DC digit five times
-    try:
-        await client.sign_in(phone, code=code)
-    except errors.PhoneNumberUnoccupiedError:
-        await client.sign_up(code=code, first_name="Peer", last_name="Tester")
+    sent = await client.send_code_request(phone)
+    # Log what the test DC actually sent (type and length): the documented scheme is the DC
+    # digit repeated, but the length follows the sent code type, so try that length first.
+    length = getattr(sent.type, "length", 0) or 5
+    print("sent code:", type(sent.type).__name__, "length", getattr(sent.type, "length", None),
+          "next", type(sent.next_type).__name__ if sent.next_type else None, flush=True)
+    candidates = []
+    for n in (length, 5, 6):
+        if phone[5] * n not in candidates:
+            candidates.append(phone[5] * n)
+    signed = False
+    for code in candidates:
+        try:
+            await client.sign_in(phone, code=code, phone_code_hash=sent.phone_code_hash)
+            signed = True
+        except errors.PhoneNumberUnoccupiedError:
+            await client.sign_up(code=code, first_name="Peer", last_name="Tester",
+                                 phone_code_hash=sent.phone_code_hash)
+            signed = True
+        except errors.PhoneCodeInvalidError:
+            print("code of length", len(code), "rejected", flush=True)
+            continue
+        print("signed in with a code of length", len(code), flush=True)
+        break
+    if not signed:
+        raise SystemExit("test DC rejected every code candidate")
     me = await client.get_me()
     with open(session_file, "w") as f:
         f.write(client.session.save())

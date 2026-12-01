@@ -260,8 +260,13 @@ def p05_login():
         if attempt:
             # A failed attempt leaves the code screen (or an error) open: start from a clean app.
             shell("pm clear %s" % PKG)
-            launch()
-            dismiss_system_dialogs()
+            time.sleep(3)
+            # A cleared app can take a while to cold-start: launch until its intro is on screen.
+            for _ in range(3):
+                launch()
+                dismiss_system_dialogs()
+                if wait(r"Start Messaging|Your phone number|Phone number", 20):
+                    break
         open_login_menu()
         tap(r"Custom Backend")
         tb = wait(r"Test Backend", 5)
