@@ -30,19 +30,29 @@ def client_for(session=""):
     return client
 
 
+# Test DC addresses by number: a 99966X number lives on test DC X.
+TEST_DCS = {1: "149.154.175.10", 2: "149.154.167.40", 3: "149.154.175.117"}
+
+
 async def login(phone, session_file):
-    for api_id, api_hash in ((API_ID, API_HASH), ALT_API):
+    attempts = [(phone, API_ID, API_HASH), (phone, ) + ALT_API]
+    for dc in (1, 3):
+        attempts.append((phone[:5] + str(dc) + phone[6:], API_ID, API_HASH))
+    for number, api_id, api_hash in attempts:
         try:
-            await login_with(phone, session_file, api_id, api_hash)
+            await login_with(number, session_file, api_id, api_hash)
             return
         except SystemExit as e:
-            print("api_id", api_id, "->", e, flush=True)
-    raise SystemExit("test DC login failed with every api_id")
+            print("dc", number[5], "api_id", api_id, "->", e, flush=True)
+        except errors.RPCError as e:
+            print("dc", number[5], "api_id", api_id, "->", type(e).__name__, e, flush=True)
+    raise SystemExit("test DC login failed on every DC and api_id")
 
 
 async def login_with(phone, session_file, api_id, api_hash):
     client = TelegramClient(StringSession(""), api_id, api_hash)
-    client.session.set_dc(*TEST_DC)
+    dc = int(phone[5])
+    client.session.set_dc(dc, TEST_DCS[dc], 80)
     await client.connect()
     sent = await client.send_code_request(phone)
     # Log what the test DC actually sent (type and length): the documented scheme is the DC
