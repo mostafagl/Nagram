@@ -3227,7 +3227,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         testBackendCheckBox.setVisibility(VISIBLE);
                     }
                 }
-                boolean testBackend = BuildVars.DEBUG_PRIVATE_VERSION && getConnectionsManager().isTestBackend();
+                // Parvagram offers the test backend in release builds (Custom Backend): compare with
+                // the backend tgnet really uses, or every retry would switch it back and forth and
+                // the code would be checked on the other backend (PHONE_CODE_INVALID).
+                boolean testBackend = getConnectionsManager().isTestBackend();
                 if (testBackend != LoginActivity.this.testBackend) {
                     getConnectionsManager().switchBackend(false);
                     testBackend = LoginActivity.this.testBackend;
