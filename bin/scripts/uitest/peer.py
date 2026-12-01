@@ -19,6 +19,9 @@ from telethon.tl.types import InputPhoneContact
 API_ID = 4
 API_HASH = "014b35b6184100b085b0d0572f9b5103"
 TEST_DC = (2, "149.154.167.40", 80)
+# Telegram X's public api credentials (BuildVars.TGX_APP_ID), to tell an api_id restriction
+# on the test DC apart from a changed code scheme.
+ALT_API = (21724, "3e0cb5efcd52300aec5994fdfc5bdc16")
 
 
 def client_for(session=""):
@@ -28,7 +31,18 @@ def client_for(session=""):
 
 
 async def login(phone, session_file):
-    client = client_for()
+    for api_id, api_hash in ((API_ID, API_HASH), ALT_API):
+        try:
+            await login_with(phone, session_file, api_id, api_hash)
+            return
+        except SystemExit as e:
+            print("api_id", api_id, "->", e, flush=True)
+    raise SystemExit("test DC login failed with every api_id")
+
+
+async def login_with(phone, session_file, api_id, api_hash):
+    client = TelegramClient(StringSession(""), api_id, api_hash)
+    client.session.set_dc(*TEST_DC)
     await client.connect()
     sent = await client.send_code_request(phone)
     # Log what the test DC actually sent (type and length): the documented scheme is the DC
@@ -55,7 +69,9 @@ async def login(phone, session_file):
         print("signed in with a code of length", len(code), flush=True)
         break
     if not signed:
+        await client.disconnect()
         raise SystemExit("test DC rejected every code candidate")
+    print("signed in with api_id", api_id, flush=True)
     me = await client.get_me()
     with open(session_file, "w") as f:
         f.write(client.session.save())
