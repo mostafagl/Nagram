@@ -381,3 +381,29 @@ Server errors were already logged as `ParvaRpc <Method> <code> <text>`.
 Root cause is open, pending device evidence:
 - the RPC error text from the failing account;
 - whether 13.2.2 or the official app sends on that account at the same moment.
+
+### Root cause found: CONNECTION_LAYER_INVALID
+
+With *Toast all RPC errors* on, the failing account showed `help.getAppConfig: CONNECTION_LAYER_INVALID`.
+
+- 13.3.1 declares layer 234 (same as upstream). Release builds use Parvagram's own api_id (11535358).
+- The server did not yet accept layer 234 from that api_id, apparently per DC, so one account recovered earlier. That part is an inference.
+- The previous release declared layer 233 and worked.
+
+### Fix: adaptive layer (`org.telegram.tgnet.LayerPolicy`)
+
+- **Fallback:** when any request fails with `CONNECTION_LAYER_INVALID`:
+  - the client switches every account to layer 233 at runtime (`native_setLayer`, which resets each DC's init version so `initConnection` is sent again);
+  - it re-sends the failed request, at most 200 per process;
+  - it stays on 233 for 3 days, then tries 234 again.
+- **Persistence:** the fallback is stored per newest layer, so the next sync starts on its own new layer.
+- **Reading layer-233 responses:**
+  - New `_layer233` classes cover `updates.difference`, `updates.differenceSlice`, `messages.dialogs`, `messages.dialogsSlice` and `messages.peerDialogs`. These types gained a leading `flags`/`topics` in 234.
+  - The old constructor IDs are accepted for `updates.channelDifference`, `updates.channelDifferenceTooLong`, `messages.forumTopics` and `updateChannelTooLong`. Their 234 additions are behind flags that a 233 server never sets.
+  - Request constructors that changed are sent in their 234 form; the server parses method constructors independently of the declared layer. This is an assumption to confirm on a device.
+- **Tests:** `LayerFallbackTest` covers the policy (persistence, no loop when 233 is rejected too) and parses every changed 233 layout. It also checks that the 234 layout still parses.
+- **UI test gate:**
+  - When the only critical failures are "COULD NOT BE TESTED", the run exits 3. A pre-release may then go out for a device test.
+  - Stable promotion stays manual.
+  - Crashes and real failures still exit 2 and block.
+- **Device-only:** the actual fallback against the production server.

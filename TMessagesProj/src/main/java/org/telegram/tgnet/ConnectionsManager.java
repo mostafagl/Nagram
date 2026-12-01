@@ -295,7 +295,7 @@ public class ConnectionsManager extends BaseController {
         if (getUserConfig().getCurrentUser() != null) {
             userPremium = getUserConfig().getCurrentUser().premium;
         }
-        init(BuildConfig.VERSION_CODE, TLRPC.LAYER, NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
+        init(BuildConfig.VERSION_CODE, LayerPolicy.current(), NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
     }
 
     private String getRegId() {
@@ -616,6 +616,17 @@ public class ConnectionsManager extends BaseController {
                         cleanup(true);
                         sendRequest(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate);
                         return;
+                    }
+                    if (error != null && "CONNECTION_LAYER_INVALID".equals(error.text)) {
+                        // The server doesn't accept this layer from this api_id yet: fall back to the
+                        // previous layer on every account and send the request again on it.
+                        if (LayerPolicy.onLayerRejected()) {
+                            switchAllAccountsToLayer(LayerPolicy.FALLBACK_LAYER);
+                        }
+                        if (LayerPolicy.mayResend()) {
+                            sendRequest(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate);
+                            return;
+                        }
                     }
                     if (resp != null) {
                         resp.networkType = networkType;
@@ -1281,6 +1292,16 @@ public class ConnectionsManager extends BaseController {
     public static native void native_setRegId(int currentAccount, String regId);
 
     public static native void native_setSystemLangCode(int currentAccount, String langCode);
+    public static native void native_setLayer(int currentAccount, int layer);
+
+    private static void switchAllAccountsToLayer(int layer) {
+        android.util.Log.w("ParvaRpc", "server rejected layer " + TLRPC.LAYER + ", using layer " + layer);
+        synchronized (ConnectionsManager.class) {
+            for (int i = 0; i < Instance.size(); i++) {
+                native_setLayer(Instance.keyAt(i), layer);
+            }
+        }
+    }
 
     public static native void native_setJava(boolean useJavaByteBuffers);
 

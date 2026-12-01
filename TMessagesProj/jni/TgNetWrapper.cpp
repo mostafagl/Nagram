@@ -530,6 +530,10 @@ void setRegId(JNIEnv *env, jclass c, jint instanceNum, jstring regId) {
     }
 }
 
+void setLayer(JNIEnv *env, jclass c, jint instanceNum, jint layer) {
+    ConnectionsManager::getInstance(instanceNum).setLayer(layer);
+}
+
 void setSystemLangCode(JNIEnv *env, jclass c, jint instanceNum, jstring langCode) {
     const char *langCodeStr = env->GetStringUTFChars(langCode, 0);
 
@@ -640,6 +644,7 @@ static JNINativeMethod ConnectionsManagerMethods[] = {
         {"native_setLangCode", "(ILjava/lang/String;)V", (void *) setLangCode},
         {"native_setRegId", "(ILjava/lang/String;)V", (void *) setRegId},
         {"native_setSystemLangCode", "(ILjava/lang/String;)V", (void *) setSystemLangCode},
+        {"native_setLayer", "(II)V", (void *) setLayer},
         {"native_switchBackend", "(IZ)V", (void *) switchBackend},
         {"native_pauseNetwork", "(I)V", (void *) pauseNetwork},
         {"native_resumeNetwork", "(IZ)V", (void *) resumeNetwork},

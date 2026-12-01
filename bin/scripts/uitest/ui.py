@@ -178,6 +178,8 @@ class Check:
     results = []
     # Basic app health and core messaging: a release must not be published when one fails.
     critical_failed = []
+    # Critical checks the environment kept from running (not app results): see run_tests.untestable_reason.
+    critical_untestable = []
 
     @staticmethod
     def record(name, ok, detail="", critical=False):
@@ -185,6 +187,8 @@ class Check:
         log(("PASS" if ok else "FAIL") + (" [critical]" if critical else "") + ": " + name + (" -- " + detail if detail else ""))
         if critical and not ok:
             Check.critical_failed.append(name)
+            if detail.startswith("COULD NOT BE TESTED"):
+                Check.critical_untestable.append(name)
         return ok
 
     @staticmethod

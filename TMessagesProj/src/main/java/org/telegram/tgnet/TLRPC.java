@@ -4911,6 +4911,12 @@ public class TLRPC {
                 case 0x07c52f53:
                     result = new TL_updates_differenceSlice();
                     break;
+                case TL_updates_difference_layer233.constructor:
+                    result = new TL_updates_difference_layer233();
+                    break;
+                case TL_updates_differenceSlice_layer233.constructor:
+                    result = new TL_updates_differenceSlice_layer233();
+                    break;
                 case 0x4afe8f6d:
                     result = new TL_updates_differenceTooLong();
                     break;
@@ -4954,6 +4960,22 @@ public class TLRPC {
         }
     }
 
+    /** Layer 233 layout (no flags/topics): read while the server keeps this client on layer 233 (see LayerPolicy). */
+    public static class TL_updates_difference_layer233 extends TL_updates_difference {
+        public static final int constructor = 0x00f49ca0;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = 0;
+            topics = null;
+            new_messages = Vector.deserialize(stream, Message::TLdeserialize, exception);
+            new_encrypted_messages = Vector.deserialize(stream, EncryptedMessage::TLdeserialize, exception);
+            other_updates = Vector.deserialize(stream, Update::TLdeserialize, exception);
+            chats = Vector.deserialize(stream, Chat::TLdeserialize, exception);
+            users = Vector.deserialize(stream, User::TLdeserialize, exception);
+            state = TL_updates_state.TLdeserialize(stream, stream.readInt32(exception), exception);
+        }
+    }
+
     public static class TL_updates_differenceSlice extends updates_Difference {
         public static final int constructor = 0x07c52f53;
 
@@ -4983,6 +5005,22 @@ public class TLRPC {
             Vector.serialize(stream, chats);
             Vector.serialize(stream, users);
             intermediate_state.serializeToStream(stream);
+        }
+    }
+
+    /** Layer 233 layout (no flags/topics): read while the server keeps this client on layer 233 (see LayerPolicy). */
+    public static class TL_updates_differenceSlice_layer233 extends TL_updates_differenceSlice {
+        public static final int constructor = 0xa8fb1981;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = 0;
+            topics = null;
+            new_messages = Vector.deserialize(stream, Message::TLdeserialize, exception);
+            new_encrypted_messages = Vector.deserialize(stream, EncryptedMessage::TLdeserialize, exception);
+            other_updates = Vector.deserialize(stream, Update::TLdeserialize, exception);
+            chats = Vector.deserialize(stream, Chat::TLdeserialize, exception);
+            users = Vector.deserialize(stream, User::TLdeserialize, exception);
+            intermediate_state = TL_updates_state.TLdeserialize(stream, stream.readInt32(exception), exception);
         }
     }
 
@@ -31746,6 +31784,7 @@ public class TLRPC {
                 case TL_update.TL_updateGroupCall_layer216.constructor:
                     return new TL_update.TL_updateGroupCall_layer216();
                 case TL_update.TL_updateChannelTooLong.constructor:
+                case 0x108d941f: // layer 233: last_msg_id/date (flag 1) never set
                     return new TL_update.TL_updateChannelTooLong();
                 case TL_update.TL_updateUserTyping.constructor:
                     return new TL_update.TL_updateUserTyping();
@@ -35500,9 +35539,11 @@ public class TLRPC {
                     result = new TL_updates_channelDifferenceEmpty();
                     break;
                 case 0xd29de13d:
+                case 0x2064674e: // layer 233: same fields, topics (flag 2) never set
                     result = new TL_updates_channelDifference();
                     break;
                 case 0x15b37781:
+                case 0xa4bcc6fe: // layer 233
                     result = new TL_updates_channelDifferenceTooLong();
                     break;
             }
@@ -51885,7 +51926,8 @@ public class TLRPC {
         public TL_updates_state state;
 
         public static TL_messages_peerDialogs TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
-            final TL_messages_peerDialogs result = TL_messages_peerDialogs.constructor != constructor ? null : new TL_messages_peerDialogs();
+            final TL_messages_peerDialogs result = TL_messages_peerDialogs.constructor == constructor ? new TL_messages_peerDialogs()
+                : TL_messages_peerDialogs_layer233.constructor == constructor ? new TL_messages_peerDialogs_layer233() : null;
             return TLdeserialize(TL_messages_peerDialogs.class, result, stream, constructor, exception);
         }
 
@@ -51913,6 +51955,21 @@ public class TLRPC {
             Vector.serialize(stream, chats);
             Vector.serialize(stream, users);
             state.serializeToStream(stream);
+        }
+    }
+
+    /** Layer 233 layout (no flags/topics): read while the server keeps this client on layer 233 (see LayerPolicy). */
+    public static class TL_messages_peerDialogs_layer233 extends TL_messages_peerDialogs {
+        public static final int constructor = 0x3371c354;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = 0;
+            topics = null;
+            dialogs = Vector.deserialize(stream, Dialog::TLdeserialize, exception);
+            messages = Vector.deserialize(stream, Message::TLdeserialize, exception);
+            chats = Vector.deserialize(stream, Chat::TLdeserialize, exception);
+            users = Vector.deserialize(stream, User::TLdeserialize, exception);
+            state = TL_updates_state.TLdeserialize(stream, stream.readInt32(exception), exception);
         }
     }
 
@@ -51958,6 +52015,12 @@ public class TLRPC {
                 case 0xd1747044:
                     result = new TL_messages_dialogsSlice();
                     break;
+                case TL_messages_dialogs_layer233.constructor:
+                    result = new TL_messages_dialogs_layer233();
+                    break;
+                case TL_messages_dialogsSlice_layer233.constructor:
+                    result = new TL_messages_dialogsSlice_layer233();
+                    break;
                 case 0xf0e3e596:
                     result = new TL_messages_dialogsNotModified();
                     break;
@@ -51994,6 +52057,20 @@ public class TLRPC {
         }
     }
 
+    /** Layer 233 layout (no flags/topics): read while the server keeps this client on layer 233 (see LayerPolicy). */
+    public static class TL_messages_dialogs_layer233 extends TL_messages_dialogs {
+        public static final int constructor = 0x15ba6c40;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = 0;
+            topics = null;
+            dialogs = Vector.deserialize(stream, Dialog::TLdeserialize, exception);
+            messages = Vector.deserialize(stream, Message::TLdeserialize, exception);
+            chats = Vector.deserialize(stream, Chat::TLdeserialize, exception);
+            users = Vector.deserialize(stream, User::TLdeserialize, exception);
+        }
+    }
+
     public static class TL_messages_dialogsSlice extends messages_Dialogs {
         public static final int constructor = 0xd1747044;
 
@@ -52021,6 +52098,21 @@ public class TLRPC {
             Vector.serialize(stream, messages);
             Vector.serialize(stream, chats);
             Vector.serialize(stream, users);
+        }
+    }
+
+    /** Layer 233 layout (no flags/topics): read while the server keeps this client on layer 233 (see LayerPolicy). */
+    public static class TL_messages_dialogsSlice_layer233 extends TL_messages_dialogsSlice {
+        public static final int constructor = 0x71e094f3;
+
+        public void readParams(InputSerializedData stream, boolean exception) {
+            flags = 0;
+            topics = null;
+            count = stream.readInt32(exception);
+            dialogs = Vector.deserialize(stream, Dialog::TLdeserialize, exception);
+            messages = Vector.deserialize(stream, Message::TLdeserialize, exception);
+            chats = Vector.deserialize(stream, Chat::TLdeserialize, exception);
+            users = Vector.deserialize(stream, User::TLdeserialize, exception);
         }
     }
 
@@ -64953,7 +65045,8 @@ public class TLRPC {
         public int pts;
 
         public static TL_messages_forumTopics TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
-            final TL_messages_forumTopics result = TL_messages_forumTopics.constructor != constructor ? null : new TL_messages_forumTopics();
+            // 0x367617d3: layer 233, same fields, top_icons (flag 1) never set
+            final TL_messages_forumTopics result = TL_messages_forumTopics.constructor != constructor && 0x367617d3 != constructor ? null : new TL_messages_forumTopics();
             return TLdeserialize(TL_messages_forumTopics.class, result, stream, constructor, exception);
         }
 

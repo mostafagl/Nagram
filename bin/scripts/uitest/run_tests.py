@@ -706,6 +706,11 @@ def main():
     ok = Check.summary()
     if Check.critical_failed:
         log("CRITICAL FAILURES: " + "; ".join(Check.critical_failed))
+        if set(Check.critical_failed) <= set(Check.critical_untestable):
+            # Nothing failed in the app; the test DC kept the account checks from running. Exit 3
+            # lets a pre-release through for a device test, never a stable release.
+            log("ONLY UNTESTABLE: login/send/privacy need a device test before a stable release")
+            sys.exit(3)
         sys.exit(2)
     sys.exit(0 if ok else 1)
 
