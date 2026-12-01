@@ -242,8 +242,26 @@ def p04_subscription():
 
 
 @phase
+def p00_test_dc_scheme():
+    """Whether the test DC accepts its documented login code at all (Telethon, no app involved)."""
+    session = os.path.join(OUT, "peer.session")
+    ok = False
+    for attempt in range(3):
+        if peer("login", "999662%04d" % random.randint(0, 9999), session):
+            ok = True
+            break
+    state["peer_session_ready"] = ok
+    Check.record("test DC login works with Telethon (code = DC digit x5)", ok)
+
+
+@phase
 def p05_login():
     for attempt in range(3):
+        if attempt:
+            # A failed attempt leaves the code screen (or an error) open: start from a clean app.
+            shell("pm clear %s" % PKG)
+            launch()
+            dismiss_system_dialogs()
         open_login_menu()
         tap(r"Custom Backend")
         tb = wait(r"Test Backend", 5)
@@ -290,12 +308,22 @@ def p05_login():
             log("code screen did not open")
             continue
         time.sleep(2)
+        if find(r"^OK$"):
+            tap(r"^OK$")
         boxes = [x for x in dump() if "EditText" in x.cls]
         if boxes:
             tap_xy(boxes[0].cx, boxes[0].cy)
-        for digit in phone[5] * 5:  # test DC codes: the DC digit five times
-            shell("input text " + digit)
-            time.sleep(0.4)
+        # Test DC codes: the DC digit five times. Typed on the app's own keypad: digits sent with
+        # "adb input text" did not reach the code boxes reliably.
+        digit = phone[5]
+        for _ in range(5):
+            k = find(r"^%s$" % digit)
+            if k:
+                tap(k)
+            else:
+                shell("input keyevent KEYCODE_%s" % digit)
+            time.sleep(0.5)
+        log("code boxes after typing:", [x.label for x in dump() if "EditText" in x.cls])
         time.sleep(6)
         if find(r"Your name|First name|Your Name"):
             fields = [x for x in dump() if "EditText" in x.cls]
@@ -335,9 +363,10 @@ def p06_peer_messages():
         Check.record("peer messages", False, "not logged in")
         return
     session = os.path.join(OUT, "peer.session")
-    for attempt in range(3):
-        if peer("login", "999662%04d" % random.randint(0, 9999), session):
-            break
+    if not state.get("peer_session_ready"):
+        for attempt in range(3):
+            if peer("login", "999662%04d" % random.randint(0, 9999), session):
+                break
     ok = peer("chat", session, state["phone"])
     state["peer"] = session if ok else None
     time.sleep(8)
@@ -630,7 +659,7 @@ def main():
     # Core messaging first, over a direct connection: logging in, the peer chat, a message sent
     # from the app and the privacy settings. Then V2Ray (connect, send through it), then the heavy
     # proxy phases (ping all, subscriptions), which have taken the emulator down before.
-    for p in (p01_launch, p05_login, p06_peer_messages, p06b_app_sends_message, p06c_privacy_settings,
+    for p in (p00_test_dc_scheme, p01_launch, p05_login, p06_peer_messages, p06b_app_sends_message, p06c_privacy_settings,
               p07_chat_history, p08_chat_preview, p09_background, p02_vless_link, p06d_send_through_v2ray,
               p03_proxy_list, p13_proxy_ping_all, p04_subscription, p10_persian_nconfig, p11_font_and_bubbles,
               p12_v2ray_sheet_fa):
