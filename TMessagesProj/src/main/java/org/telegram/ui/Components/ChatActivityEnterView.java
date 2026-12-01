@@ -7275,6 +7275,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             }
 
+            // Parvagram: no language tools (translate / OpenCC) in the input menu.
+            if (false) {
             cell.setTextAndIcon(LocaleController.getString("Translate", R.string.Translate), R.drawable.ic_translate);
             cell.setOnClickListener(v -> {
                 if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
@@ -7332,6 +7334,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             cell.setMinimumWidth(AndroidUtilities.dp(196));
             menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
             cell = new ActionBarMenuSubItem(getContext(), false, dlps == 0);
+            }
 
 
             cell.setTextAndIcon(LocaleController.getString("ReplaceText", R.string.ReplaceText), R.drawable.msg_edit);
@@ -7847,7 +7850,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         AndroidUtilities.runOnUIThread(dismissSendPreview, 500);
                     }
                 });
-            } else if (StringUtils.canUsePangu(messageEditText.getText().toString())) {
+            } else if (false && StringUtils.canUsePangu(messageEditText.getText().toString())) { // Parvagram: no Pangu
                 boolean shouldUsePangu = !NaConfig.INSTANCE.getEnablePanguOnSending().Bool();
                 int markdownButtonDrawable = shouldUsePangu ? R.drawable.round_code_white : R.drawable.round_code_off_white;
                 String markdownButtonStr = shouldUsePangu ? getString(R.string.SendWithPangu) : getString(R.string.SendWithoutPangu);

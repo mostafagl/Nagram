@@ -424,3 +424,21 @@ Follow-up from review:
     - messages received while offline arrive;
     - privacy rows open;
     - forum topic lists load. `getForumTopics` is sent in its 234 form.
+
+### User reports after 13.3.1, December 2026
+
+- **Long video messages stopped at 1 minute.** Upstream's new recorder (`InstantCameraView2` → `RoundVideoSession`) has its own 60 s default. It now gets `RoundVideoLimit.maxMs()`.
+- **Hidden GIFs page showed broken tiles.**
+  - Tiles now prefer the copy in the saved-GIFs list, which has current file references.
+  - Hidden saved GIFs without a stored copy now show too.
+  - Images use the `"gif<id>"` parent, so `FileRefController` can renew an expired reference.
+- **Language tools removed at the user's request.** No code paths were deleted; only the entry points are hidden.
+
+  | Removed | How |
+  |---|---|
+  | Translate and OpenCC entries in the input ⋮ menu | Hidden |
+  | Pangu settings section and the "send with/without Pangu" option | Hidden |
+  | Message-menu translate toggle | Hidden |
+  | Pangu, full-width conversion and message translate, if previously on | `LanguageToolsOff` switches them off at startup |
+
+- **Device-only:** recording past 1 minute, and the hidden GIF tiles.

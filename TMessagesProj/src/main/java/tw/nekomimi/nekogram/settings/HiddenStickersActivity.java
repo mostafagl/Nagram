@@ -102,7 +102,7 @@ public class HiddenStickersActivity extends BaseFragment {
         addInfo(context, R.string.HiddenStickersPacksInfo);
 
         addHeader(context, R.string.HiddenStickersGifsHeader);
-        final ArrayList<TLRPC.Document> gifs = HiddenStickers.hiddenGifDocuments();
+        final ArrayList<TLRPC.Document> gifs = hiddenGifsWithFreshReferences();
         final int withoutPreview = HiddenStickers.hiddenGifCount() - gifs.size();
         if (gifs.isEmpty() && withoutPreview <= 0) {
             addInfo(context, R.string.HiddenStickersNoGifs);
@@ -121,6 +121,30 @@ public class HiddenStickersActivity extends BaseFragment {
             }
         }
         addInfo(context, R.string.HiddenStickersGifsInfo);
+    }
+
+    /**
+     * Hidden GIFs, preferring the copies in the saved-GIFs list: they carry current file references,
+     * while a copy stored when the GIF was hidden may no longer load. Saved GIFs hidden before their
+     * copy was stored show up too.
+     */
+    private ArrayList<TLRPC.Document> hiddenGifsWithFreshReferences() {
+        final ArrayList<TLRPC.Document> result = new ArrayList<>();
+        final java.util.HashSet<Long> ids = new java.util.HashSet<>();
+        final ArrayList<TLRPC.Document> recent = MediaDataController.getInstance(currentAccount).getRecentGifs();
+        if (recent != null) {
+            for (TLRPC.Document d : recent) {
+                if (d != null && HiddenStickers.isGifHidden(d) && ids.add(d.id)) {
+                    result.add(d);
+                }
+            }
+        }
+        for (TLRPC.Document d : HiddenStickers.hiddenGifDocuments()) {
+            if (ids.add(d.id)) {
+                result.add(d);
+            }
+        }
+        return result;
     }
 
     private void addGifGrid(Context context, ArrayList<TLRPC.Document> gifs) {
@@ -143,10 +167,11 @@ public class HiddenStickersActivity extends BaseFragment {
             final BackupImageView image = new BackupImageView(context);
             image.setRoundRadius(AndroidUtilities.dp(6));
             final TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 320);
-            // The animation itself, with its thumbnail while it loads.
+            // The animation itself, with its thumbnail while it loads. "gif" as the parent lets
+            // FileRefController renew an expired file reference from the saved GIFs.
             image.getImageReceiver().setAllowStartAnimation(true);
             image.getImageReceiver().setAutoRepeat(1);
-            image.setImage(ImageLocation.getForDocument(document), "100_100", ImageLocation.getForDocument(thumb, document), "100_100_b", null, document.size, 1, document);
+            image.setImage(ImageLocation.getForDocument(document), "100_100", ImageLocation.getForDocument(thumb, document), "100_100_b", null, document.size, 1, "gif" + document.id);
             tile.addView(image, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             final ImageView badge = new ImageView(context);
             badge.setImageResource(R.drawable.msg_archive_hide);

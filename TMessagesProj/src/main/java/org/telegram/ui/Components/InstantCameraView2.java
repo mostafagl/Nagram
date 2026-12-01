@@ -398,6 +398,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 .setCameraResolution(SharedSettings.roundVideoCameraResolution.get())
                 .setFrameRate(SharedSettings.roundVideoFrameRate.get())
                 .setCompositionEnabled(SharedSettings.roundVideoComposition.get())
+                // The session stops on its own at its default one minute: follow "long video messages".
+                .setMaximumDurationMs(tw.nekomimi.nekogram.helpers.RoundVideoLimit.maxMs())
                 .setListener(sessionListener)
                 .setOutputListener(upload)
                 .setScreenFlashController(this::setScreenFlashEnabled)

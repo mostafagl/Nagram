@@ -158,13 +158,13 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell externalStickerCacheDeleteAllRow = cellGroup.appendCell(new ConfigCellText("ExternalStickerCacheDeleteAll", ExternalStickerCacheHelper::deleteAllCaches));
     private final AbstractConfigCell divider2 = cellGroup.appendCell(new ConfigCellDivider());
 
-    // Pangu
-    private final AbstractConfigCell header4 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.Pangu)));
-    private final AbstractConfigCell enablePanguOnSendingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnSending(), LocaleController.getString(R.string.PanguInfo)));
-    private final AbstractConfigCell enablePanguOnEditingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnEditing()));
-    private final AbstractConfigCell enablePanguOnReceivingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnReceiving()));
-    private final AbstractConfigCell localeToDBCRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.localeToDBC));
-    private final AbstractConfigCell divider3 = cellGroup.appendCell(new ConfigCellDivider());
+    // Pangu: language tools are not shown in Parvagram (cells kept, not added)
+    private final AbstractConfigCell header4 = new ConfigCellHeader(LocaleController.getString(R.string.Pangu));
+    private final AbstractConfigCell enablePanguOnSendingRow = new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnSending(), LocaleController.getString(R.string.PanguInfo));
+    private final AbstractConfigCell enablePanguOnEditingRow = new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnEditing());
+    private final AbstractConfigCell enablePanguOnReceivingRow = new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnReceiving());
+    private final AbstractConfigCell localeToDBCRow = new ConfigCellTextCheck(NekoConfig.localeToDBC);
+    private final AbstractConfigCell divider3 = new ConfigCellDivider();
 
     private static final int INTENT_PICK_CUSTOM_EMOJI_PACK = 114;
     private static final int INTENT_PICK_EXTERNAL_STICKER_DIRECTORY = 514;
