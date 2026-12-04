@@ -533,3 +533,12 @@ and setting links switch to the right tab. Nagram's "hidden features" gate is go
 - **Tests**:
   - `ActivityHistoryTest` (5) and `DeletedMediaPrefetchTest` (2) ran locally with JUnit against the real classes (a stub supplied the `ContactChanges` constants), and all 7 passed. Both are in the CI `--tests` list.
   - Device-only: tab look, stop/progress, corner preview, music prefetch and kept-copy playback, and the activity list with a second account.
+
+## Bot menu button in RTL — version 1261
+
+- Problem (user screenshot, Persian UI, bot with a mini app): the blue menu button next to the input stretched with only its icon inside, and its title ("فروشگاه") was drawn over the input's icons and hint.
+- Cause: `BotCommandsMenuView` built the title's `StaticLayout` 60% of the screen wide with `ALIGN_NORMAL`. An RTL title is aligned to that layout's right end, so it landed far outside the button. The button itself was measured with the text's real width, which is why it stretched empty.
+- Fix: the layout is now as wide as the title (capped at 60%, ellipsized beyond), and the title is drawn from its line's own left edge. It now sits right after the icon in both directions.
+- The input's margins (emoji button, field) already follow the button's measured width, unchanged. The click (open the mini app or the commands) is unchanged.
+- Test: `BotMenuTitleWidthTest` (Robolectric, in the CI list).
+- Device-only: how it looks with a Persian bot title, collapse and expand while typing, and opening the mini app.

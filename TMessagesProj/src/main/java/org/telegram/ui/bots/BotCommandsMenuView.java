@@ -149,6 +149,12 @@ public class BotCommandsMenuView extends View implements Theme.Colorable {
         info.setContentDescription(getString(R.string.AccDescrBotCommands));
     }
 
+    /** [Parva] The title's layout width: the text's own width (rounded up), at most {@code maxWidth}, at least 1. */
+    static int fittedLayoutWidth(float desiredWidth, int maxWidth) {
+        if (!(desiredWidth > 0)) return 1;
+        return Math.max(1, Math.min(maxWidth, (int) Math.ceil(desiredWidth)));
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int size = MeasureSpec.getSize(widthMeasureSpec) + MeasureSpec.getSize(heightMeasureSpec) << 16;
@@ -157,7 +163,10 @@ public class BotCommandsMenuView extends View implements Theme.Colorable {
             textPaint.setTextSize(AndroidUtilities.dp(15));
             lastSize = size;
             CharSequence c = Emoji.replaceEmoji(menuText, textPaint.getFontMetricsInt(), false);
-            int w = (int) (AndroidUtilities.displaySize.x * .6f);
+            // [Parva] the layout is as wide as its text (up to 60% of the screen): a layout wider than the text
+            // right-aligns an RTL title ("فروشگاه") at its far end, so the title was drawn outside the button, over
+            // the input's icons, while the button stretched empty for it
+            int w = fittedLayoutWidth(Layout.getDesiredWidth(c, textPaint), (int) (AndroidUtilities.displaySize.x * .6f));
             menuTextLayout = StaticLayoutEx.createStaticLayout(c, textPaint, w, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0f, false, TextUtils.TruncateAt.END, w, 1);
             menuTextWidth = menuTextLayout.getLineCount() > 0 ? menuTextLayout.getLineWidth(0) : 0;
         }
@@ -229,7 +238,9 @@ public class BotCommandsMenuView extends View implements Theme.Colorable {
 
             if (expandProgress > 0) {
                 canvas.save();
-                canvas.translate(AndroidUtilities.dp(34), (getMeasuredHeight() - menuTextLayout.getHeight()) / 2f);
+                // [Parva] from the line's own left, so the title starts right after the icon whatever its direction
+                final float lineLeft = menuTextLayout.getLineCount() > 0 ? menuTextLayout.getLineLeft(0) : 0;
+                canvas.translate(AndroidUtilities.dp(34) - lineLeft, (getMeasuredHeight() - menuTextLayout.getHeight()) / 2f);
                 menuTextLayout.draw(canvas);
                 canvas.restore();
             }
