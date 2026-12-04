@@ -22,7 +22,7 @@
     <string name="SendReactions">Отправить реакцию</string>
     <string name="ShowReactions">Показать реакции</string>
     <string name="CustomTitle">Пользовательский заголовок</string>
-    <string name="CustomTitleHint">Оставьте поле пустым, чтобы использовать «Nagram»</string>
+    <string name="CustomTitleHint">Оставьте поле пустым, чтобы использовать «Parvagram»</string>
     <string name="CodeSyntaxHighlight">Подсветка синтаксиса кода</string>
     <string name="CreateMono">Создать моноширинный</string>
     <string name="CreateMonoLanguage">Язык кода</string>
@@ -95,7 +95,7 @@
     <string name="ShowForumAsNormalChat">Показывать форум как обычный чат</string>
     <string name="DecorationNone">Не выбрано</string>
     <string name="ChatDecoration">Оформление чата</string>
-    <string name="NeedChangeNekoSettings">Вам нужно изменить N-Config</string>
+    <string name="NeedChangeNekoSettings">Вам нужно изменить Parvagram</string>
     <string name="DoNotUnarchiveBySwipe">Не разархивировать смахиванием</string>
     <string name="DoNotShareMyPhoneNumber">Не показывать мой номер телефона </string>
     <string name="DefaultDeleteMenu">Меню удаления по умолчанию</string>
@@ -149,7 +149,6 @@
     <string name="PreviewSendPhoto">Отправить фото</string>
     <string name="PreviewSendVideo">Отправить видео</string>
     <string name="PreviewSendFile">Отправить файл</string>
-    <string name="SentryAnalytics">Отчёты о сбоях Sentry</string>
     <string name="UnblockDeleted">Разблокировать удалённых пользователей</string>
     <string name="UnblockDeletedWarn">Вы уверены, что хотите разблокировать **всех удалённых пользователей**?</string>
     <string name="RegexFilters">Фильтры сообщений</string>

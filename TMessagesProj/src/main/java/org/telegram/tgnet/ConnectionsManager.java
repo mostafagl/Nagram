@@ -17,6 +17,7 @@ import android.util.SparseIntArray;
 
 import androidx.annotation.Keep;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
@@ -49,6 +50,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.utils.proxy.V2RayTransport;
 import org.telegram.utils.proxy.WebProxyConnectionTester;
 import org.telegram.utils.proxy.WebProxyTransport;
 import org.telegram.utils.proxy.ProxySettings;
@@ -103,6 +105,8 @@ public class ConnectionsManager extends BaseController {
     public final static int ConnectionTypeDownload2 = ConnectionTypeDownload | (1 << 16);
     // Keep in sync with DOWNLOAD_CONNECTIONS_COUNT in tgnet/Defines.h.
     public final static int DownloadConnectionsCount = 8;
+    // Keep in sync with UPLOAD_CONNECTIONS_COUNT in tgnet/Defines.h.
+    public final static int UploadConnectionsCountPremium = 8;
 
     public final static int FileTypePhoto = 0x01000000;
     public final static int FileTypeVideo = 0x02000000;
@@ -291,7 +295,7 @@ public class ConnectionsManager extends BaseController {
         if (getUserConfig().getCurrentUser() != null) {
             userPremium = getUserConfig().getCurrentUser().premium;
         }
-        init(BuildConfig.VERSION_CODE, TLRPC.LAYER, NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
+        init(BuildConfig.VERSION_CODE, LayerPolicy.layerToDeclare(currentAccount), NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
     }
 
     private String getRegId() {
@@ -340,7 +344,7 @@ public class ConnectionsManager extends BaseController {
 
     private boolean ayuGhostShouldSend(TLObject object) {
         // --- 不发送动态已读 ---
-        if (!NekoConfig.sendReadStoryPackets &&
+        if ((!NekoConfig.sendReadStoryPackets || tw.nekomimi.nekogram.helpers.StoryViewWarning.isHiddenUntilClosed()) &&
                 (object instanceof TL_stories.TL_stories_readStories ||
                         object instanceof TL_stories.TL_stories_incrementStoryViews)) {
             return false;
@@ -352,11 +356,7 @@ public class ConnectionsManager extends BaseController {
             return false;
         }
         // --- 不发送已读消息 ---
-        if (!NekoConfig.sendReadMessagePackets && !AyuGhostUtils.getAllowReadPacket() &&
-                (object instanceof TLRPC.TL_messages_readHistory ||
-                        object instanceof TLRPC.TL_messages_readMessageContents ||
-                        object instanceof TLRPC.TL_channels_readHistory ||
-                        object instanceof TLRPC.TL_channels_readMessageContents)) {
+        if (AyuGhostUtils.isReadReceipt(object) && !AyuGhostUtils.consumeAllowedOnce(object) && !AyuGhostUtils.getAllowReadPacket()) {
             return false;
         }
         return true;
@@ -368,10 +368,7 @@ public class ConnectionsManager extends BaseController {
             onComplete = ayuGhostWrapMarkReadHook(object, onComplete);
         }
         // --- 在线后立即离线 ---
-        if (NekoConfig.sendOfflineAfterOnline &&
-                (object instanceof TLRPC.TL_messages_sendMessage ||
-                        object instanceof TLRPC.TL_messages_sendMedia ||
-                        object instanceof TLRPC.TL_messages_sendMultiMedia)) {
+        if (NekoConfig.sendOfflineAfterOnline && AyuGhostUtils.isOnlineAction(object)) {
             onComplete = ayuGhostWrapOfflineHook(object, onComplete);
         }
         return onComplete;
@@ -379,24 +376,46 @@ public class ConnectionsManager extends BaseController {
 
     private RequestDelegate ayuGhostWrapMarkReadHook(TLObject object, RequestDelegate origCallback) {
         TLRPC.InputPeer peer;
+        TLRPC.InputReplyTo replyTo = null;
+        boolean reaction = false;
         if (object instanceof TLRPC.TL_messages_sendMessage) {
             peer = ((TLRPC.TL_messages_sendMessage) object).peer;
+            replyTo = ((TLRPC.TL_messages_sendMessage) object).reply_to;
         } else if (object instanceof TLRPC.TL_messages_sendMedia) {
             peer = ((TLRPC.TL_messages_sendMedia) object).peer;
+            replyTo = ((TLRPC.TL_messages_sendMedia) object).reply_to;
         } else if (object instanceof TLRPC.TL_messages_sendMultiMedia) {
             peer = ((TLRPC.TL_messages_sendMultiMedia) object).peer;
+            replyTo = ((TLRPC.TL_messages_sendMultiMedia) object).reply_to;
+        } else if (object instanceof TLRPC.TL_messages_sendReaction && !((TLRPC.TL_messages_sendReaction) object).reaction.isEmpty()) {
+            // Reacting to a message is reading it too (removing a reaction is not).
+            peer = ((TLRPC.TL_messages_sendReaction) object).peer;
+            reaction = true;
         } else {
             peer = null;
         }
         if (peer == null) return origCallback;
-        var dialogId = AyuGhostUtils.getDialogId(peer);
+        final long dialogId = AyuGhostUtils.getDialogId(peer);
+        final int topicId = replyTo != null ? replyTo.top_msg_id : 0;
+        if (topicId == 0 && reaction && peer instanceof TLRPC.TL_inputPeerChannel) {
+            final TLRPC.Chat chat = getMessagesController().getChat(peer.channel_id);
+            if (chat != null && chat.forum) {
+                // The topic of a reacted message is not known here; reading the whole forum would
+                // mark every other topic read too.
+                return origCallback;
+            }
+        }
         return (response, error) -> {
-            origCallback.run(response, error);
+            if (origCallback != null) {
+                origCallback.run(response, error);
+            }
+            if (error != null) {
+                return; // nothing was sent or reacted to
+            }
             getMessagesStorage().getDialogMaxMessageId(dialogId, maxId -> {
-                TLRPC.TL_messages_readHistory request = new TLRPC.TL_messages_readHistory();
-                request.peer = peer;
-                request.max_id = maxId;
-                AyuGhostUtils.setAllowReadPacket(true, 1);
+                final TLObject request = AyuGhostUtils.readRequestAfterAction(peer, topicId, maxId);
+                // A permit for exactly this request: another chat's receipt can't use it up.
+                AyuGhostUtils.allowOnce(request);
                 sendRequest(request, (a1, a2) -> {});
             });
         };
@@ -406,7 +425,9 @@ public class ConnectionsManager extends BaseController {
         TL_account.updateStatus offlineRequest = new TL_account.updateStatus();
         offlineRequest.offline = true;
         return (response, error) -> {
-            origCallback.run(response, error);
+            if (origCallback != null) {
+                origCallback.run(response, error);
+            }
             new android.os.Handler().postDelayed(() -> sendRequest(offlineRequest, null), 500);
         };
     }
@@ -432,6 +453,27 @@ public class ConnectionsManager extends BaseController {
         }, null, null, null, requestFlags, dcId, ConnectionTypeGeneric, true);
     }
 
+    public static class RequestException extends RuntimeException {
+        public final int code;
+        public final String text;
+
+        public RequestException(TLRPC.TL_error error) {
+            super(error != null && error.text != null ? error.text : null);
+            if (error != null) {
+                this.code = error.code;
+                this.text = error.text;
+            } else {
+                this.code = 0;
+                this.text = "NULL";
+            }
+        }
+
+        @Nullable
+        @Override
+        public String getMessage() {
+            return text;
+        }
+    }
 
 
     public int sendRequestTypedAndProcessUpdates(TLMethod<TLRPC.Updates> method, Executor executor, Utilities.Callback2<TLRPC.Updates, TLRPC.TL_error> completionBlock) {
@@ -494,6 +536,8 @@ public class ConnectionsManager extends BaseController {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
+        // The caller's own callback: a request sent again must not get the ghost hooks twice.
+        final RequestDelegate onCompleteUnwrapped = onCompleteOrig;
         // start request hook
         {
             // --- 不发送在线状态 ---
@@ -536,6 +580,12 @@ public class ConnectionsManager extends BaseController {
                             if (BuildVars.DEBUG_PRIVATE_VERSION) {
                                 throw e2;
                             }
+                            // As upstream, the request then gets no callback at all (it stays pending):
+                            // name the method so a hanging send or screen can be traced from a bug report.
+                            android.util.Log.w("ParvaRpc", object.getClass().getSimpleName() + " response parse failed: " + e2.getClass().getSimpleName());
+                            if (NaConfig.INSTANCE.getShowRPCError().Bool()) {
+                                ErrorDatabase.showErrorToast(object, "RESPONSE_PARSE_FAILED");
+                            }
                             FileLog.fatal(e2);
                             return;
                         }
@@ -545,6 +595,11 @@ public class ConnectionsManager extends BaseController {
                         error.text = errorText;
                         if (BuildVars.LOGS_ENABLED && error.code != -2000) {
                             FileLog.e(object + " got error " + error.code + " " + error.text);
+                        }
+                        if (error.code != -2000) {
+                            // Method name and server error only (no content): lets a test or a bug
+                            // report see why a request failed, also in release builds.
+                            android.util.Log.w("ParvaRpc", object.getClass().getSimpleName() + " " + error.code + " " + error.text);
                         }
                         if (NaConfig.INSTANCE.getShowRPCError().Bool()) {
                             ErrorDatabase.showErrorToast(object, errorText);
@@ -563,6 +618,19 @@ public class ConnectionsManager extends BaseController {
                         cleanup(true);
                         sendRequest(object, onComplete, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate);
                         return;
+                    }
+                    if (error != null && "CONNECTION_LAYER_INVALID".equals(error.text)) {
+                        // The server doesn't accept this layer from this api_id yet: fall back to the
+                        // previous layer on every account and send the request again on it.
+                        if (LayerPolicy.onLayerRejected()) {
+                            switchAllAccountsToLayer(LayerPolicy.FALLBACK_LAYER);
+                        }
+                        // Upload parts and secret-chat sends free their data once serialized: their own
+                        // retry paths send them again.
+                        if (LayerPolicy.isResendable(object) && LayerPolicy.mayResend()) {
+                            sendRequest(object, onCompleteUnwrapped, onCompleteTimestamp, onQuickAck, onWriteToSocket, flags, datacenterId, connectionType, immediate);
+                            return;
+                        }
                     }
                     if (resp != null) {
                         resp.networkType = networkType;
@@ -761,11 +829,17 @@ public class ConnectionsManager extends BaseController {
     public void init(int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection) {
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         final ProxySettings proxySettings = ProxySettings.fromSharedPreferences(preferences);
+        throughV2Ray = preferences.getBoolean("proxy_enabled", false) && proxySettings.isValid()
+                && proxySettings.getType() == ProxySettings.Type.V2RAY;
         if (preferences.getBoolean("proxy_enabled", false) && proxySettings.isValid()) {
             if (proxySettings.getType() == ProxySettings.Type.WEB) {
                 int localPort = WebProxyTransport.start(proxySettings.getAddress(), proxySettings.getSecret());
                 native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9, "", "",
                         proxySettings.getSecret());
+            } else if (proxySettings.getType() == ProxySettings.Type.V2RAY) {
+                int localPort = V2RayTransport.start(proxySettings.getSecret());
+                native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9,
+                        V2RayTransport.getLocalUser(), V2RayTransport.getLocalPassword(), "");
             } else {
                 native_setProxySettings(currentAccount, proxySettings.getAddress(), proxySettings.getPort(),
                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
@@ -802,6 +876,10 @@ public class ConnectionsManager extends BaseController {
         }
 
         native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
+        if (LayerPolicy.takeRedeclare(currentAccount)) {
+            // The saved session still speaks the layer declared before the restart.
+            native_setLayer(currentAccount, layer);
+        }
         checkConnection();
     }
 
@@ -879,6 +957,10 @@ public class ConnectionsManager extends BaseController {
             WebProxyConnectionTester.getInstance().checkProxy(settings, requestTimeDelegate, this::checkWebProxyInternal);
             return 0;
         }
+        if (settings.getType() == ProxySettings.Type.V2RAY) {
+            V2RayTransport.checkDelay(settings.getSecret(), requestTimeDelegate);
+            return 0;
+        }
 
         return native_checkProxy(currentAccount, settings.getAddress(), settings.getPort(), settings.getUser(), settings.getPassword(), settings.getSecret(), requestTimeDelegate);
     }
@@ -908,6 +990,12 @@ public class ConnectionsManager extends BaseController {
         if (appResumeCount == 0) {
             if (lastPauseTime == 0) {
                 lastPauseTime = System.currentTimeMillis();
+            }
+            // With "stay connected in the background" the connection is not put to sleep, so
+            // the app is still connected (and receives updates right away) when reopened.
+            if (org.telegram.utils.proxy.ConnectionKeepAlive.isEnabled()) {
+                native_resumeNetwork(currentAccount, false);
+                return;
             }
             native_pauseNetwork(currentAccount);
         } else {
@@ -1119,9 +1207,21 @@ public class ConnectionsManager extends BaseController {
             } else {
                 WebProxyTransport.stop();
             }
+            if (settings.getType() == ProxySettings.Type.V2RAY) {
+                int localPort = V2RayTransport.start(secret);
+                address = "127.0.0.1";
+                port = localPort != 0 ? localPort : 9;
+                username = V2RayTransport.getLocalUser();
+                password = V2RayTransport.getLocalPassword();
+                secret = "";
+            } else {
+                V2RayTransport.stop();
+            }
         } else {
             WebProxyTransport.stop();
+            V2RayTransport.stop();
         }
+        throughV2Ray = enabled && settings != null && settings.isValid() && settings.getType() == ProxySettings.Type.V2RAY;
         _enabled = enabled;
         if (_enabled) {
             _address = address;
@@ -1132,6 +1232,7 @@ public class ConnectionsManager extends BaseController {
         }
 
         for (int a : SharedConfig.activeAccounts) {
+            native_setIpStrategy(a, getIpStrategy());
             if (enabled && settings != null && settings.isValid()) {
                 native_setProxySettings(a, address, port, username, password, secret);
             } else {
@@ -1143,6 +1244,7 @@ public class ConnectionsManager extends BaseController {
             }
         }
         if (SharedConfig.loginingAccount != -1) {
+            native_setIpStrategy(SharedConfig.loginingAccount, getIpStrategy());
             if (enabled && !TextUtils.isEmpty(address)) {
                 native_setProxySettings(SharedConfig.loginingAccount, address, port, username, password, secret);
             } else {
@@ -1198,6 +1300,19 @@ public class ConnectionsManager extends BaseController {
     public static native void native_setRegId(int currentAccount, String regId);
 
     public static native void native_setSystemLangCode(int currentAccount, String langCode);
+    public static native void native_setLayer(int currentAccount, int layer);
+
+    private static void switchAllAccountsToLayer(int layer) {
+        android.util.Log.w("ParvaRpc", "server rejected layer " + TLRPC.LAYER + ", using layer " + layer);
+        synchronized (ConnectionsManager.class) {
+            for (int i = 0; i < Instance.size(); i++) {
+                final int account = Instance.keyAt(i);
+                LayerPolicy.layerToDeclare(account);
+                LayerPolicy.takeRedeclare(account);
+                native_setLayer(account, layer);
+            }
+        }
+    }
 
     public static native void native_setJava(boolean useJavaByteBuffers);
 
@@ -1214,7 +1329,7 @@ public class ConnectionsManager extends BaseController {
     public static native void native_discardConnection(int currentAccount, int datacenterId, int connectionType);
     public static native void native_failNotRunningRequest(int currentAccount, int token);
     public static native void native_receivedIntegrityCheckClassic(int currentAccount, int requestToken, String nonce, String token);
-    public static native void native_receivedCaptchaResult(int currentAccount, int[] requestTokens, String token);
+    public static native void native_receivedCaptchaResult(int currentAccount, int requestToken, int generation, String token);
     public static native boolean native_isGoodPrime(byte[] prime, int g);
     public static native byte[] native_exportAuthKey(int currentAccount, int dcId);
     public static native void native_importAuthKey(int currentAccount, int dcId, byte[] authKey);
@@ -1254,6 +1369,8 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static byte ipStrategy = -1;
+    /** Telegram currently goes through the local V2Ray core (see {@link V2RayTransport#forcesIpv4}). */
+    private static volatile boolean throughV2Ray;
     public static boolean hasIpv4;
     public static boolean hasStrangeIpv4;
     public static boolean hasIpv6;
@@ -1261,6 +1378,9 @@ public class ConnectionsManager extends BaseController {
     @SuppressLint("NewApi")
     public static byte getIpStrategy() {
         if (Build.VERSION.SDK_INT < 19) {
+            return USE_IPV4_ONLY;
+        }
+        if (V2RayTransport.forcesIpv4(NaConfig.INSTANCE.getCustomIpStrategy().Int(), throughV2Ray)) {
             return USE_IPV4_ONLY;
         }
         if (ipStrategy != -1) return ipStrategy;
@@ -1520,8 +1640,8 @@ public class ConnectionsManager extends BaseController {
     }
 
     @Keep
-    public static void onCaptchaCheck(final int currentAccount, final int requestToken, final String action, final String key_id) {
-        CaptchaController.request(currentAccount, requestToken, action, key_id);
+    public static void onCaptchaCheck(final int currentAccount, final int requestToken, final int generation, final String action, final String key_id) {
+        AndroidUtilities.runOnUIThread(() -> CaptchaController.request(currentAccount, requestToken, generation, action, key_id));
     }
 
     public static native byte[] nativeTestGenerateClientHello(String domain);

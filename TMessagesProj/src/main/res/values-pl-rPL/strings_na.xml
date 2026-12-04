@@ -22,7 +22,7 @@
     <string name="SendReactions">Wyślij reakcje</string>
     <string name="ShowReactions">Pokaż reakcje</string>
     <string name="CustomTitle">Własny tytuł</string>
-    <string name="CustomTitleHint">Pozostaw puste, aby użyć Nagram</string>
+    <string name="CustomTitleHint">Pozostaw puste, aby użyć Parvagram</string>
     <string name="CodeSyntaxHighlight">Podświetlenie składni kodu</string>
     <string name="CreateMono">Utwórz niedopasowanie</string>
     <string name="CreateMonoLanguage">Język kodu</string>
@@ -95,7 +95,7 @@
     <string name="ShowForumAsNormalChat">Pokaż forum jako zwykły czat</string>
     <string name="DecorationNone">Brak</string>
     <string name="ChatDecoration">Dekoracja czatu</string>
-    <string name="NeedChangeNekoSettings">Musisz zmienić N-Config</string>
+    <string name="NeedChangeNekoSettings">Musisz zmienić Parvagram</string>
     <string name="DoNotUnarchiveBySwipe">Nie cofaj archiwum przesuwając palcem</string>
     <string name="DoNotShareMyPhoneNumber">Nie udostępniaj mojego numeru telefonu</string>
     <string name="DefaultDeleteMenu">Domyślne Usuń Menu</string>
@@ -149,7 +149,6 @@
     <string name="PreviewSendPhoto">Wyślij zdjęcie</string>
     <string name="PreviewSendVideo">Wyślij wideo</string>
     <string name="PreviewSendFile">Wyślij plik</string>
-    <string name="SentryAnalytics">Raport awarii wpisu</string>
     <string name="UnblockDeleted">Odblokuj usuniętych użytkowników</string>
     <string name="UnblockDeletedWarn">Czy na pewno chcesz odblokować **wszystkich usuniętych użytkowników**?</string>
     <string name="RegexFilters">Filtry wiadomości</string>

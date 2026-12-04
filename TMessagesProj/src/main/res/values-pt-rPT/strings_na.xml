@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="N_Config">N-Configuração</string>
+    <string name="N_Config">Parvagramuração</string>
     <string name="ForceCopy">Forçar Cópia</string>
     <string name="disableSecondAddress">Desativar Requisição de Segundo Endereço</string>
     <string name="InvertReply">Invert</string>
@@ -22,7 +22,7 @@
     <string name="SendReactions">Enviar Reações</string>
     <string name="ShowReactions">Mostrar reações</string>
     <string name="CustomTitle">Título Personalizado</string>
-    <string name="CustomTitleHint">Deixe em branco para usar o Nagrama</string>
+    <string name="CustomTitleHint">Deixe em branco para usar o Parvagram</string>
     <string name="CodeSyntaxHighlight">Destaque de sintaxe</string>
     <string name="CreateMono">Criar monoespaçado</string>
     <string name="CreateMonoLanguage">Idioma do código</string>
@@ -63,7 +63,7 @@
     <string name="QuickToggleAnonymousNotice">Se você é o proprietário do grupo</string>
     <string name="RealHideTimeForSticker">Ocultar tempo real para adesivos</string>
     <string name="ResetSettings">Reiniciar configurações</string>
-    <string name="ResetSettingsAlert">Tem certeza de que deseja redefinir todas as N-Configurações?</string>
+    <string name="ResetSettingsAlert">Tem certeza de que deseja redefinir todas as Parvagramurações?</string>
     <string name="HideTitle">Ocultar o título</string>
     <string name="IgnoreFolderCount">Ignorar contador de pastas</string>
     <string name="SendWithoutMarkdown">Enviar sem markdown</string>
@@ -95,7 +95,7 @@
     <string name="ShowForumAsNormalChat">Mostrar chat no fórum como normal</string>
     <string name="DecorationNone">Nenhuma</string>
     <string name="ChatDecoration">Decoração do Chat</string>
-    <string name="NeedChangeNekoSettings">Você precisa alterar as N-Config</string>
+    <string name="NeedChangeNekoSettings">Você precisa alterar as Parvagram</string>
     <string name="DoNotUnarchiveBySwipe">Não desarquivar ao deslizar</string>
     <string name="DoNotShareMyPhoneNumber">Não compartilhar meu número de telefone</string>
     <string name="DefaultDeleteMenu">Menu de exclusão padrão</string>
@@ -149,7 +149,6 @@
     <string name="PreviewSendPhoto">Enviar Foto</string>
     <string name="PreviewSendVideo">Enviar vídeo</string>
     <string name="PreviewSendFile">Enviar Arquivo</string>
-    <string name="SentryAnalytics">Relatório de erro sentinela</string>
     <string name="UnblockDeleted">Desbloquear usuários excluídos</string>
     <string name="UnblockDeletedWarn">Você tem certeza que deseja desbloquear **todos os usuários deletados**?</string>
     <string name="RegexFilters">Filtros de Mensagens</string>
@@ -362,7 +361,7 @@
     <string name="ForceVideoNewRewindMethod">Forçar vídeo a usar novo método de busca</string>
     <string name="TabStyleStroke">Indicador de guia</string>
     <string name="AddCommaAfterMention">Adicionar vírgula após menção</string>
-    <string name="NagramMessages">mensagens</string>
+    <string name="ParvagramMessages">mensagens</string>
     <string name="MessagePreviewText">já que eu quero que o código seja horrível eu estou esperando para ||programar vibe||</string>
     <string name="MessagePreviewPollQuestion">Como está o código?</string>
     <string name="MessagePreviewPollAnswerTerrible">Terrível</string>

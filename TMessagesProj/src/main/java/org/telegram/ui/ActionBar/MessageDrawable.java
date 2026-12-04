@@ -71,14 +71,23 @@ public class MessageDrawable extends Drawable {
     private Drawable[] shadowDrawable = new Drawable[4];
     private int[] shadowDrawableColor = new int[]{0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff};
 
+    // [Parva] rows 4-7: the big cache for smooth corners on bubbles tall and wide enough for it
     private int[][] currentBackgroundDrawableRadius = new int[][]{
+            {-1, -1, -1, -1},
+            {-1, -1, -1, -1},
+            {-1, -1, -1, -1},
+            {-1, -1, -1, -1},
             {-1, -1, -1, -1},
             {-1, -1, -1, -1},
             {-1, -1, -1, -1},
             {-1, -1, -1, -1}
     };
-    private Drawable[][] backgroundDrawable = new Drawable[4][4];
+    private Drawable[][] backgroundDrawable = new Drawable[8][4];
     private int[][] backgroundDrawableColor = new int[][]{
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
             {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
             {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
             {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
@@ -119,6 +128,22 @@ public class MessageDrawable extends Drawable {
         path = new Path();
         selectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         alpha = 255;
+    }
+
+    // compact mode: incoming bubbles are not drawn, outgoing ones are a solid tint without gradient or shadow
+    // the cached bubble bitmap is rendered through draw(), and must not be left empty by compact mode
+    private boolean renderingBackgroundCache;
+
+    private boolean isCompact() {
+        return Theme.isCompactMode(resourcesProvider) && currentType != TYPE_PREVIEW && overrideColor == null;
+    }
+
+    private int getCompactOutColor() {
+        int color = getColor(Theme.key_chat_compact_outBackground);
+        if (isSelected) {
+            color = ColorUtils.setAlphaComponent(color, Math.min(0xFF, Color.alpha(color) * 2));
+        }
+        return ColorUtils.compositeColors(color, getColor(Theme.key_chat_compact_background));
     }
 
     public boolean hasGradient() {
@@ -193,6 +218,12 @@ public class MessageDrawable extends Drawable {
         boolean animatedGradient;
         if (overrideColor != null) {
             color = overrideColor;
+            gradientColor1 = 0;
+            gradientColor2 = 0;
+            gradientColor3 = 0;
+            animatedGradient = false;
+        } else if (isOut && isCompact()) {
+            color = getCompactOutColor();
             gradientColor1 = 0;
             gradientColor2 = 0;
             gradientColor3 = 0;
@@ -332,7 +363,7 @@ public class MessageDrawable extends Drawable {
         } else if (overrideRounding > 0) {
             newRad = 0;
         } else {
-            newRad = dp(SharedConfig.bubbleRadius);
+            newRad = dp(SharedConfig.bubbleRadius) + (smoothCornersEnabled() ? 100000 : 0); // [Parva] re-render on toggle
         }
         int idx;
         if (isTopNear && isBottomNear) {
@@ -354,21 +385,32 @@ public class MessageDrawable extends Drawable {
         } else {
             idx2 = 0;
         }
+        // [Parva] a nine-patch drawn smaller than its fixed corners squashes them, so only bubbles at least
+        // as big as the big cache use it; shorter ones (one line) use the stock size, where the corner gets
+        // less smoothing, as when drawn directly
+        final boolean bigCache = smoothCornersEnabled() && getBounds().width() >= bigCacheWidth() && getBounds().height() >= bigCacheHeight();
+        if (bigCache) {
+            idx2 += 4;
+        }
+        renderingSmallCache = !bigCache;
         int color;
         if (overrideColor != null) {
             color = overrideColor;
+        } else if (isOut && isCompact()) {
+            color = getCompactOutColor();
         } else if (isSelected) {
             color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
         } else {
             color = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
         }
 
-        boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground;
+        boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground && !isCompact();
         int shadowColor = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);
         if (lastDrawWithShadow != drawWithShadow || currentBackgroundDrawableRadius[idx2][idx] != newRad || (drawWithShadow && shadowDrawableColor[idx] != shadowColor) || backgroundDrawableColor[idx2][idx] != color) {
             currentBackgroundDrawableRadius[idx2][idx] = newRad;
+            renderingBackgroundCache = true;
             try {
-                Bitmap bitmap = Bitmap.createBitmap(dp(50), dp(40), Bitmap.Config.ARGB_8888);
+                Bitmap bitmap = Bitmap.createBitmap(bigCache ? bigCacheWidth() : dp(50), bigCache ? bigCacheHeight() : dp(40), Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
 
                 backupRect.set(getBounds());
@@ -378,7 +420,7 @@ public class MessageDrawable extends Drawable {
 
                     Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-                    LinearGradient gradientShader = new LinearGradient(0, 0, 0, dp(40), new int[]{0x155F6569, 0x295F6569}, null, Shader.TileMode.CLAMP);
+                    LinearGradient gradientShader = new LinearGradient(0, 0, 0, bigCache ? bigCacheHeight() : dp(40), new int[]{0x155F6569, 0x295F6569}, null, Shader.TileMode.CLAMP);
                     shadowPaint.setShader(gradientShader);
                     shadowPaint.setColorFilter(new PorterDuffColorFilter(shadowColor, PorterDuff.Mode.MULTIPLY));
 
@@ -409,6 +451,7 @@ public class MessageDrawable extends Drawable {
             } catch (Throwable ignore) {
 
             }
+            renderingBackgroundCache = false;
         }
         lastDrawWithShadow = drawWithShadow;
         backgroundDrawableColor[idx2][idx] = color;
@@ -425,7 +468,9 @@ public class MessageDrawable extends Drawable {
             Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             shadowPaint.setColor(0xffffffff);
             setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
+            renderingStockImage = true;
             draw(canvas, shadowPaint);
+            renderingStockImage = false;
 
             transitionDrawable = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, Color.WHITE).array(), new Rect(), null);
             setBounds(backupRect);
@@ -446,13 +491,13 @@ public class MessageDrawable extends Drawable {
     }
 
     public Drawable getShadowDrawable() {
-        if (isCrossfadeBackground) {
+        if (isCrossfadeBackground || isCompact()) {
             return null;
         }
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
             return null;
         }
-        int newRad = dp(SharedConfig.bubbleRadius);
+        int newRad = dp(SharedConfig.bubbleRadius) + (smoothCornersEnabled() ? 100000 : 0); // [Parva] re-render on toggle
         int idx;
         if (isTopNear && isBottomNear) {
             idx = 3;
@@ -484,6 +529,7 @@ public class MessageDrawable extends Drawable {
                 } else {
                     setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
                 }
+                renderingStockImage = true;
                 draw(canvas, shadowPaint);
 
                 int centralColorHint = NinePatchBuilder.NO_COLOR;
@@ -496,11 +542,12 @@ public class MessageDrawable extends Drawable {
                     draw(canvas, shadowPaint);
                 }
 
+                renderingStockImage = false;
                 shadowDrawableBitmap[idx] = bitmap;
                 shadowDrawable[idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, centralColorHint).array(), new Rect(), null);
                 forceSetColor = true;
             } catch (Throwable ignore) {
-
+                renderingStockImage = false;
             }
         }
         int color = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);
@@ -558,10 +605,16 @@ public class MessageDrawable extends Drawable {
     }
 
     public void draw(Canvas canvas, Paint paintToUse) {
+        if (!isOut && isCompact() && !renderingBackgroundCache) {
+            return;
+        }
         Rect bounds = getBounds();
         if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
+                if (background.getAlpha() != alpha) {
+                    background.setAlpha(alpha); // [Parva] two caches by size: setAlpha reached only one
+                }
                 background.setBounds(bounds);
                 background.draw(canvas);
                 return;
@@ -583,6 +636,16 @@ public class MessageDrawable extends Drawable {
         } else {
             rad = dp(SharedConfig.bubbleRadius);
             nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
+        }
+        // [Parva] smooth corners use a longer stretch of each edge for the same visible radius
+        smoothNow = smoothCornersEnabled() && overrideRoundRadius == 0 && overrideRounding <= 0 && currentType != TYPE_MEDIA
+                && !(renderingBackgroundCache && renderingSmallCache) && !renderingStockImage; // stock-size images have no room: their corners must stay off the stretch lines
+        if (smoothNow) {
+            smoothRadV = rad;
+            smoothNearV = nearRad;
+            rad = Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(rad));
+            nearRad = Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(nearRad));
+            smoothNearB = nearRad;
         }
         int smallRad = dp(6);
 
@@ -609,6 +672,9 @@ public class MessageDrawable extends Drawable {
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
             invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            // [Parva] the cached path is also the corners': a new radius (the chat settings' slider) or the smooth
+            // corners turned on/off draws a new one, not the old corners at the same size
+            invalidatePath |= pathDrawCacheParams.invalidateShape(rad * 2 + (smoothNow ? 1 : 0));
         } else {
             path = this.path;
             invalidatePath = true;
@@ -647,6 +713,16 @@ public class MessageDrawable extends Drawable {
             rad = dp(SharedConfig.bubbleRadius);
             nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
         }
+        // [Parva] smooth corners use a longer stretch of each edge for the same visible radius
+        smoothNow = smoothCornersEnabled() && overrideRoundRadius == 0 && overrideRounding <= 0 && currentType != TYPE_MEDIA
+                && !(renderingBackgroundCache && renderingSmallCache) && !renderingStockImage; // stock-size images have no room: their corners must stay off the stretch lines
+        if (smoothNow) {
+            smoothRadV = rad;
+            smoothNearV = nearRad;
+            rad = Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(rad));
+            nearRad = Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(nearRad));
+            smoothNearB = nearRad;
+        }
         int smallRad = dp(6);
         int top = Math.max(bounds.top, 0);
         boolean drawFullBottom, drawFullTop;
@@ -662,6 +738,7 @@ public class MessageDrawable extends Drawable {
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
             invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            invalidatePath |= pathDrawCacheParams.invalidateShape(rad * 2 + (smoothNow ? 1 : 0)); // [Parva] as in draw
         } else {
             path = this.path;
             invalidatePath = true;
@@ -670,6 +747,54 @@ public class MessageDrawable extends Drawable {
             generatePath(path, bounds, padding, rad, smallRad, nearRad, top, drawFullBottom, drawFullTop, true);
         }
         return path;
+    }
+
+    private boolean smoothNow;
+    private boolean renderingSmallCache;
+    private boolean renderingStockImage; // shadow and transition images (stock size, drawn at any bubble size)
+    private float smoothRadV, smoothNearV, smoothNearB;
+    private final float[] smoothBuf = new float[18];
+
+    /**
+     * [Parva] the big cached nine-patch holds whole smooth corners: a smooth corner uses 1.6x the radius
+     * of each edge, which doesn't fit the stock 50x40dp. The shadow and transition images stay stock size
+     * (they are drawn at any bubble size).
+     */
+    private int bigCacheWidth() {
+        return Math.max(dp(50), 2 * (dp(8) + Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(dp(SharedConfig.bubbleRadius)))) + dp(4));
+    }
+
+    private int bigCacheHeight() {
+        return Math.max(dp(40), 2 * (dp(2) + Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(dp(SharedConfig.bubbleRadius)))) + dp(4));
+    }
+
+    public static boolean smoothCornersEnabled() {
+        return tw.nekomimi.nekogram.NekoConfig.bubbleSmoothCorners;
+    }
+
+    /** [Parva] a quarter corner of the bubble: circular, or smooth (see SmoothCorner) when on. */
+    private void cornerTo(Path path, RectF oval, float startAngle, float sweepAngle) {
+        final float p = oval.width() / 2f;
+        final float target = Math.abs(p - smoothNearB) < 0.5f ? smoothNearV : smoothRadV;
+        if (!smoothNow || !tw.nekomimi.nekogram.helpers.SmoothCorner.cubics(p, target, smoothBuf)) {
+            path.arcTo(oval, startAngle, sweepAngle, false);
+            return;
+        }
+        final float cx = oval.centerX(), cy = oval.centerY();
+        final double a0 = Math.toRadians(startAngle), a1 = Math.toRadians(startAngle + sweepAngle);
+        final float sx = cx + (float) Math.cos(a0) * p, sy = cy + (float) Math.sin(a0) * p;
+        final float ex = cx + (float) Math.cos(a1) * p, ey = cy + (float) Math.sin(a1) * p;
+        final float kx = sx + ex - cx, ky = sy + ey - cy; // the square corner
+        final float ux = (kx - sx) / p, uy = (ky - sy) / p; // along the incoming edge
+        final float vx = (ex - kx) / p, vy = (ey - ky) / p; // along the outgoing edge
+        final float[] b = smoothBuf;
+        path.lineTo(sx, sy);
+        for (int k = 0; k < 18; k += 6) {
+            path.cubicTo(
+                    sx + b[k] * ux + b[k + 1] * vx, sy + b[k] * uy + b[k + 1] * vy,
+                    sx + b[k + 2] * ux + b[k + 3] * vx, sy + b[k + 2] * uy + b[k + 3] * vy,
+                    sx + b[k + 4] * ux + b[k + 5] * vx, sy + b[k + 4] * uy + b[k + 5] * vy);
+        }
     }
 
     private void generatePath(Path path, Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
@@ -689,7 +814,7 @@ public class MessageDrawable extends Drawable {
                 }
                 path.lineTo(bounds.left + padding + radToUse, bounds.bottom - padding);
                 rect.set(bounds.left + padding, bounds.bottom - padding - radToUse * 2, bounds.left + padding + radToUse * 2, bounds.bottom - padding);
-                path.arcTo(rect, 90, 90, false);
+                cornerTo(path, rect, 90, 90);
             } else {
                 path.moveTo(bounds.right - dp(8), top - topY + currentBackgroundHeight);
                 path.lineTo(bounds.left + padding, top - topY + currentBackgroundHeight);
@@ -698,7 +823,7 @@ public class MessageDrawable extends Drawable {
                 // LEFT-BOTTOM -> LEFT-TOP
                 path.lineTo(bounds.left + padding, bounds.top + padding + rad);
                 rect.set(bounds.left + padding, bounds.top + padding, bounds.left + padding + rad * 2, bounds.top + padding + rad * 2);
-                path.arcTo(rect, 180, 90, false);
+                cornerTo(path, rect, 180, 90);
 
                 // LEFT-TOP -> RIGHT-TOP
                 int radToUse = isTopNear ? nearRad : rad;
@@ -709,7 +834,7 @@ public class MessageDrawable extends Drawable {
                     path.lineTo(bounds.right - dp(8) - radToUse, bounds.top + padding);
                     rect.set(bounds.right - dp(8) - radToUse * 2, bounds.top + padding, bounds.right - dp(8), bounds.top + padding + radToUse * 2);
                 }
-                path.arcTo(rect, 270, 90, false);
+                cornerTo(path, rect, 270, 90);
             } else {
                 // LEFT-BOTTOM -> LEFT-TOP
                 path.lineTo(bounds.left + padding, top - topY - dp(2));
@@ -728,7 +853,7 @@ public class MessageDrawable extends Drawable {
 
                     path.lineTo(bounds.right - padding, bounds.bottom - padding - radToUse);
                     rect.set(bounds.right - padding - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - padding, bounds.bottom - padding);
-                    path.arcTo(rect, 0, 90, false);
+                    cornerTo(path, rect, 0, 90);
                 } else {
                     path.lineTo(bounds.right - padding, top - topY + currentBackgroundHeight);
                 }
@@ -752,7 +877,7 @@ public class MessageDrawable extends Drawable {
                 }
                 path.lineTo(bounds.right - padding - radToUse, bounds.bottom - padding);
                 rect.set(bounds.right - padding - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - padding, bounds.bottom - padding);
-                path.arcTo(rect, 90, -90, false);
+                cornerTo(path, rect, 90, -90);
             } else {
                 path.moveTo(bounds.left + dp(8), top - topY + currentBackgroundHeight);
                 path.lineTo(bounds.right - padding, top - topY + currentBackgroundHeight);
@@ -760,7 +885,7 @@ public class MessageDrawable extends Drawable {
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullTop) {
                 path.lineTo(bounds.right - padding, bounds.top + padding + rad);
                 rect.set(bounds.right - padding - rad * 2, bounds.top + padding, bounds.right - padding, bounds.top + padding + rad * 2);
-                path.arcTo(rect, 0, -90, false);
+                cornerTo(path, rect, 0, -90);
 
                 int radToUse = isTopNear ? nearRad : rad;
                 if (currentType == TYPE_MEDIA) {
@@ -770,7 +895,7 @@ public class MessageDrawable extends Drawable {
                     path.lineTo(bounds.left + dp(8) + radToUse, bounds.top + padding);
                     rect.set(bounds.left + dp(8), bounds.top + padding, bounds.left + dp(8) + radToUse * 2, bounds.top + padding + radToUse * 2);
                 }
-                path.arcTo(rect, 270, -90, false);
+                cornerTo(path, rect, 270, -90);
             } else {
                 path.lineTo(bounds.right - padding, top - topY - dp(2));
                 if (currentType == TYPE_MEDIA) {
@@ -785,7 +910,7 @@ public class MessageDrawable extends Drawable {
 
                     path.lineTo(bounds.left + padding, bounds.bottom - padding - radToUse);
                     rect.set(bounds.left + padding, bounds.bottom - padding - radToUse * 2, bounds.left + padding + radToUse * 2, bounds.bottom - padding);
-                    path.arcTo(rect, 180, -90, false);
+                    cornerTo(path, rect, 180, -90);
                 } else {
                     path.lineTo(bounds.left + padding, top - topY + currentBackgroundHeight);
                 }
@@ -863,6 +988,14 @@ public class MessageDrawable extends Drawable {
         Rect lastRect = new Rect();
         boolean lastDrawFullTop;
         boolean lastDrawFullBottom;
+        int lastShape = Integer.MIN_VALUE;
+
+        /** [Parva] true (once) when the corners' key ({@code rad * 2 + smooth}) changed since the path was made. */
+        boolean invalidateShape(int shape) {
+            if (lastShape == shape) return false;
+            lastShape = shape;
+            return true;
+        }
 
         public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop) {
             boolean invalidate = lastRect.isEmpty() || lastRect.top != bounds.top || lastRect.bottom != bounds.bottom || lastRect.right != bounds.right || lastRect.left != bounds.left || lastDrawFullTop != drawFullTop || lastDrawFullBottom != drawFullBottom || !drawFullTop || !drawFullBottom;

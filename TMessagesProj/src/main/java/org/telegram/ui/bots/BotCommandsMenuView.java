@@ -33,10 +33,12 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_bots;
 import org.telegram.ui.ActionBar.MenuDrawable;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
@@ -46,7 +48,7 @@ import org.telegram.ui.Components.StaticLayoutEx;
 
 import java.util.ArrayList;
 
-public class BotCommandsMenuView extends View {
+public class BotCommandsMenuView extends View implements Theme.Colorable {
 
     final RectF rectTmp = new RectF();
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -82,7 +84,7 @@ public class BotCommandsMenuView extends View {
         backDrawable.setCallback(this);
         textPaint.setTypeface(AndroidUtilities.bold());
         backDrawable.setRoundCap();
-        backgroundDrawable = Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(16), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed));
+        backgroundDrawable = Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(16), Color.TRANSPARENT, backgroundRippleColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed));
         backgroundDrawable.setCallback(this);
         webViewAnimation.setCallback(this);
         webViewAnimation.setMasterParent(this);
@@ -99,16 +101,39 @@ public class BotCommandsMenuView extends View {
         invalidate();
     }
 
-    private void updateColors() {
-        paint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
-        int textColor = Theme.getColor(Theme.key_chat_messagePanelVoiceDuration);
-        backDrawable.setBackColor(textColor);
-        backDrawable.setIconColor(textColor);
-        if (webViewAnimation != null) {
-            webViewAnimation.setColorFilter(new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN));
+    @Override
+    public void updateColors() {
+        try {
+            paint.setColor(Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
+            int textColor = Theme.getColor(Theme.key_chat_messagePanelVoiceDuration);
+            backDrawable.setBackColor(textColor);
+            backDrawable.setIconColor(textColor);
+            if (webViewAnimation != null && (webViewAnimation != lastWebViewAnimation || textColor != lastWebViewAnimationColor)) {
+                lastWebViewAnimation = webViewAnimation;
+                lastWebViewAnimationColor = textColor;
+                webViewAnimation.setColorFilter(new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN));
+            }
+            final int alpha = textPaint.getAlpha();
+            textPaint.setColor(textColor);
+            if (alpha != 255) {
+                textPaint.setAlpha(alpha);
+            }
+            invalidate();
+        } catch (Exception e) {
+            FileLog.e(e);
         }
-        textPaint.setColor(textColor);
     }
+
+    @Override
+    public void addColorKeys(java.util.HashSet<Integer> colors) {
+        colors.add(Theme.key_chat_messagePanelVoiceBackground);
+        colors.add(Theme.key_chat_messagePanelVoiceDuration);
+        colors.add(Theme.key_featuredStickers_addButtonPressed);
+    }
+
+    private int backgroundRippleColor;
+    private Object lastWebViewAnimation;
+    private int lastWebViewAnimationColor;
 
     int lastSize;
 
@@ -124,6 +149,12 @@ public class BotCommandsMenuView extends View {
         info.setContentDescription(getString(R.string.AccDescrBotCommands));
     }
 
+    /** [Parva] The title's layout width: the text's own width (rounded up), at most {@code maxWidth}, at least 1. */
+    static int fittedLayoutWidth(float desiredWidth, int maxWidth) {
+        if (!(desiredWidth > 0)) return 1;
+        return Math.max(1, Math.min(maxWidth, (int) Math.ceil(desiredWidth)));
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int size = MeasureSpec.getSize(widthMeasureSpec) + MeasureSpec.getSize(heightMeasureSpec) << 16;
@@ -132,7 +163,10 @@ public class BotCommandsMenuView extends View {
             textPaint.setTextSize(AndroidUtilities.dp(15));
             lastSize = size;
             CharSequence c = Emoji.replaceEmoji(menuText, textPaint.getFontMetricsInt(), false);
-            int w = (int) (AndroidUtilities.displaySize.x * .6f);
+            // [Parva] the layout is as wide as its text (up to 60% of the screen): a layout wider than the text
+            // right-aligns an RTL title ("فروشگاه") at its far end, so the title was drawn outside the button, over
+            // the input's icons, while the button stretched empty for it
+            int w = fittedLayoutWidth(Layout.getDesiredWidth(c, textPaint), (int) (AndroidUtilities.displaySize.x * .6f));
             menuTextLayout = StaticLayoutEx.createStaticLayout(c, textPaint, w, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0f, false, TextUtils.TruncateAt.END, w, 1);
             menuTextWidth = menuTextLayout.getLineCount() > 0 ? menuTextLayout.getLineWidth(0) : 0;
         }
@@ -175,6 +209,11 @@ public class BotCommandsMenuView extends View {
             if (drawBackgroundDrawable) {
                 rectTmp.set(0, 0, AndroidUtilities.dp(40) + (menuTextWidth + AndroidUtilities.dp(4)) * expandProgress, getMeasuredHeight());
                 canvas.drawRoundRect(rectTmp, AndroidUtilities.dp(16), AndroidUtilities.dp(16), paint);
+                final int rippleColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed);
+                if (rippleColor != backgroundRippleColor) {
+                    // follow theme changes
+                    Theme.setSelectorDrawableColor(backgroundDrawable, backgroundRippleColor = rippleColor, true);
+                }
                 backgroundDrawable.setBounds((int) rectTmp.left, (int) rectTmp.top, (int) rectTmp.right, (int) rectTmp.bottom);
                 backgroundDrawable.draw(canvas);
             }
@@ -199,7 +238,9 @@ public class BotCommandsMenuView extends View {
 
             if (expandProgress > 0) {
                 canvas.save();
-                canvas.translate(AndroidUtilities.dp(34), (getMeasuredHeight() - menuTextLayout.getHeight()) / 2f);
+                // [Parva] from the line's own left, so the title starts right after the icon whatever its direction
+                final float lineLeft = menuTextLayout.getLineCount() > 0 ? menuTextLayout.getLineLeft(0) : 0;
+                canvas.translate(AndroidUtilities.dp(34) - lineLeft, (getMeasuredHeight() - menuTextLayout.getHeight()) / 2f);
                 menuTextLayout.draw(canvas);
                 canvas.restore();
             }
@@ -352,7 +393,7 @@ public class BotCommandsMenuView extends View {
             };
             NotificationCenter.listenEmojiLoading(description);
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            ThemeBind.textColor(description, Theme.key_windowBackgroundWhiteBlackText);
             description.setTag(Theme.key_windowBackgroundWhiteBlackText);
             description.setMaxLines(2);
             description.setEllipsize(TextUtils.TruncateAt.END);
@@ -360,7 +401,7 @@ public class BotCommandsMenuView extends View {
 
             command = new TextView(context);
             command.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            command.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            ThemeBind.textColor(command, Theme.key_windowBackgroundWhiteGrayText);
             command.setTag(Theme.key_windowBackgroundWhiteGrayText);
             addView(command, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, Gravity.CENTER_VERTICAL));
         }

@@ -22,7 +22,7 @@
     <string name="SendReactions">リアクションを送信</string>
     <string name="ShowReactions">リアクションの表示</string>
     <string name="CustomTitle">カスタムタイトル</string>
-    <string name="CustomTitleHint">Nagramを使用するには空白のままにしてください</string>
+    <string name="CustomTitleHint">Parvagramを使用するには空白のままにしてください</string>
     <string name="CodeSyntaxHighlight">コードの構文ハイライト</string>
     <string name="CreateMono">Monospaceを作成</string>
     <string name="CreateMonoLanguage">コード言語</string>
@@ -63,7 +63,7 @@
     <string name="QuickToggleAnonymousNotice">あなたがグループの所有者である場合</string>
     <string name="RealHideTimeForSticker">ステッカーをリアルタイムに隠す</string>
     <string name="ResetSettings">設定をリセット</string>
-    <string name="ResetSettingsAlert">N-Configをすべてリセットしてもよろしいですか？</string>
+    <string name="ResetSettingsAlert">Parvagramをすべてリセットしてもよろしいですか？</string>
     <string name="HideTitle">タイトルを隠す</string>
     <string name="IgnoreFolderCount">フォルダ数を無視</string>
     <string name="SendWithoutMarkdown">マークダウンなしで送信</string>
@@ -95,7 +95,7 @@
     <string name="ShowForumAsNormalChat">通常のチャットとしてフォーラムを表示</string>
     <string name="DecorationNone">なし</string>
     <string name="ChatDecoration">別荘外観をチャットする</string>
-    <string name="NeedChangeNekoSettings">N-Config を変更する必要があります</string>
+    <string name="NeedChangeNekoSettings">Parvagram を変更する必要があります</string>
     <string name="DoNotUnarchiveBySwipe">スワイプでアーカイブを解除しない</string>
     <string name="DoNotShareMyPhoneNumber">自分の電話番号を共有しない</string>
     <string name="DefaultDeleteMenu">デフォルトの削除メニュー</string>
@@ -149,7 +149,6 @@
     <string name="PreviewSendPhoto">写真を送信</string>
     <string name="PreviewSendVideo">動画を送信</string>
     <string name="PreviewSendFile">ファイルを送信</string>
-    <string name="SentryAnalytics">送信者のクラッシュレポート</string>
     <string name="UnblockDeleted">削除されたユーザーのブロックを解除</string>
     <string name="UnblockDeletedWarn">**すべて削除されたユーザー**のブロックを解除してもよろしいですか？</string>
     <string name="RegexFilters">メッセージフィルタ</string>
@@ -362,7 +361,7 @@
     <string name="ForceVideoNewRewindMethod">ビデオで新しいシークメソッドを使用する</string>
     <string name="TabStyleStroke">タブの外形</string>
     <string name="AddCommaAfterMention">メンションの後にカンマを追加</string>
-    <string name="NagramMessages">メッセージ</string>
+    <string name="ParvagramMessages">メッセージ</string>
     <string name="MessagePreviewText">コードをひどくしたいので、私は ||vibe-coding||</string>
     <string name="MessagePreviewPollQuestion">コードはどうですか？</string>
     <string name="MessagePreviewPollAnswerTerrible">ひどいです</string>

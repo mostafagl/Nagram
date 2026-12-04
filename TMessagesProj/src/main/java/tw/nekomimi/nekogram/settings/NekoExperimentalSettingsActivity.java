@@ -13,6 +13,14 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.recyclerview.widget.RecyclerView;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.ScrollSlidingTextTabStrip;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -67,7 +75,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final CellGroup a = cellGroup = new CellGroup(this);
 
     private final AbstractConfigCell header1 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Experiment")));
-    private final AbstractConfigCell localPremiumRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.localPremium));
 //    private final AbstractConfigCell useSystemEmojiRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useSystemEmoji));
 //    private final AbstractConfigCell useCustomEmojiRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useCustomEmoji));
     private final AbstractConfigCell localQuoteColorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseLocalQuoteColor()));
@@ -81,7 +88,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     }));
 
 //    private final AbstractConfigCell smoothKeyboardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.smoothKeyboard));
-    private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader));
+    private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader, LocaleController.getString(R.string.ParvaEnhancedFileLoaderInfo)));
 //    private final AbstractConfigCell proxyAutoSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.proxyAutoSwitch));
     private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("SensitiveDisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     //    private final NekomuraTGCell ignoreContentRestrictionsRow = addNekomuraTGCell(nkmrCells.new NekomuraTGTextCheck(NekoConfig.ignoreContentRestrictions, LocaleController.getString("IgnoreContentRestrictionsNotice")));
@@ -153,18 +160,126 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell externalStickerCacheRow = cellGroup.appendCell(new ConfigCellAutoTextCheck(
             NaConfig.INSTANCE.getExternalStickerCache(), LocaleController.getString(R.string.ExternalStickerCacheHint), this::onExternalStickerCacheButtonClick));
     private final AbstractConfigCell externalStickerCacheAutoSyncRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getExternalStickerCacheAutoRefresh(), LocaleController.getString(R.string.ExternalStickerCacheAutoRefreshHint)));
-    private final AbstractConfigCell externalStickerCacheDirNameTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getExternalStickerCacheDirNameType(), new String[]{ "Short name", "ID" }, null));
+    private final AbstractConfigCell externalStickerCacheDirNameTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getExternalStickerCacheDirNameType(), new String[]{ LocaleController.getString(R.string.ExternalStickerCacheDirNameShort), "ID" }, null));
     private final AbstractConfigCell externalStickerCacheSyncAllRow = cellGroup.appendCell(new ConfigCellText("ExternalStickerCacheRefreshAll", ExternalStickerCacheHelper::syncAllCaches));
     private final AbstractConfigCell externalStickerCacheDeleteAllRow = cellGroup.appendCell(new ConfigCellText("ExternalStickerCacheDeleteAll", ExternalStickerCacheHelper::deleteAllCaches));
     private final AbstractConfigCell divider2 = cellGroup.appendCell(new ConfigCellDivider());
 
-    // Pangu
-    private final AbstractConfigCell header4 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.Pangu)));
-    private final AbstractConfigCell enablePanguOnSendingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnSending(), LocaleController.getString(R.string.PanguInfo)));
-    private final AbstractConfigCell enablePanguOnEditingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnEditing()));
-    private final AbstractConfigCell enablePanguOnReceivingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnReceiving()));
-    private final AbstractConfigCell localeToDBCRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.localeToDBC));
-    private final AbstractConfigCell divider3 = cellGroup.appendCell(new ConfigCellDivider());
+    // [Parva] Parvagram › Advanced: the rows in four swipeable tabs (see tabCells)
+    private final AbstractConfigCell headerAppearance = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaTabAppearance)));
+    private final AbstractConfigCell headerPerformance = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaHeaderPerformance)));
+    private final AbstractConfigCell dividerPerformance = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell headerChats = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaTabChats)));
+    private final AbstractConfigCell headerMedia = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaHeaderMedia)));
+    private final AbstractConfigCell dividerMedia = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell headerPrivacy = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaTabPrivacy)));
+    private final AbstractConfigCell dividerPrivacy = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell headerNetwork = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaTabNetwork)));
+    private final AbstractConfigCell dividerNetwork = cellGroup.appendCell(new ConfigCellDivider());
+
+    private static final int[] TAB_NAMES = {R.string.ParvaTabAppearance, R.string.ParvaTabChats, R.string.ParvaTabPrivacy, R.string.ParvaTabNetwork};
+    // [Parva] an icon before each tab's name, tinted as its text (selected / not)
+    private static final int[] TAB_ICONS = {R.drawable.msg_palette, R.drawable.msg_discussion, R.drawable.msg_secret, R.drawable.msg_language};
+    private static final int TAB_STRIP_DP = 48;
+    private static int currentTab; // kept while the app runs
+    private ScrollSlidingTextTabStrip tabStrip;
+
+    /**
+     * [Parva] What each tab shows. Left out on purpose (reviewed): proxy auto switch (nothing reads it;
+     * ProxyRotationController switches proxies), hide sponsored messages, ghost mode and the story read
+     * switch (all three are in Ghost settings; the story switch is migrated there at start).
+     */
+    private AbstractConfigCell[] tabCells(int tab) {
+        switch (tab) {
+            case 0:
+                return new AbstractConfigCell[]{headerAppearance, localQuoteColorRow, channelAliasRow, showChannelIconRow, customCustomChannelLabelRow,
+                        navigationAnimationSpringRow, forceEdgeToEdgeRow, useSystemNotificationColorRow, divider0,
+                        headerPerformance, fakeHighPerformanceDeviceRow, disableEmojiDrawLimitRow, dividerPerformance};
+            case 1:
+                return new AbstractConfigCell[]{headerChats, unlimitedFavedStickersRow, unlimitedPinnedDialogsRow, enableStickerPinRow, forceCopyRow,
+                        disableChatActionRow, disableChoosingStickerRow, useSystemAiServiceRow, fixUrlPagePreviewRow, openUrlOutBotWebViewRegexRow, divider1,
+                        headerMedia, useSystemPhotoPickerRow, sendMp4DocumentAsVideoRow, defaultHlsVideoQualityRow, enhancedVideoBitrateRow,
+                        forceVideoNewRewindMethodRow, audioEnhanceRow, useMediaStreamInVoipRow, customAudioBitrateRow, customArtworkApiRow, dividerMedia,
+                        headerInlineBot, fixUrlAutoInlineBotRow, fixUrlAutoInlineBotSkipMediaPreviewRow, inlineBotRulesRow, dividerInlineBot};
+            case 2:
+                return new AbstractConfigCell[]{headerPrivacy, disableFlagSecureRow, disableFilteringRow, ignoreBlockedRow, regexFiltersEnabledRow,
+                        regexFiltersEnableInChatsRow, hideProxySponsorChannelRow, dividerPrivacy,
+                        headerStory, disableStoriesRow, dividerStory};
+            default:
+                return new AbstractConfigCell[]{headerNetwork, enhancedFileLoaderRow, disableSecondAddressRow, showRPCErrorRow, dividerNetwork,
+                        header3, externalStickerCacheRow, externalStickerCacheAutoSyncRow, externalStickerCacheDirNameTypeRow,
+                        externalStickerCacheSyncAllRow, externalStickerCacheDeleteAllRow, divider2};
+        }
+    }
+
+    private int tabOfKey(String key) {
+        if (key == null) {
+            return -1;
+        }
+        for (int t = 0; t < TAB_NAMES.length; t++) {
+            for (AbstractConfigCell c : tabCells(t)) {
+                if (key.equals(getRowKey(c))) {
+                    return t;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private void selectTab(int tab, boolean moveStrip) {
+        if (tab < 0 || tab >= TAB_NAMES.length || tab == currentTab) {
+            return;
+        }
+        currentTab = tab;
+        if (moveStrip && tabStrip != null) {
+            tabStrip.selectTabWithId(tab, 1f);
+        }
+        updateRows();
+        if (layoutManager != null) {
+            layoutManager.scrollToPositionWithOffset(0, 0);
+        }
+    }
+
+    @Override
+    public boolean isSwipeBackEnabled(MotionEvent event) {
+        // a swipe switches tabs; on the first tab a swipe to the right goes back, as in shared media
+        return currentTab == 0;
+    }
+
+    /** Settings search: the rows of every tab (the list itself holds only the current tab's). */
+    @Override
+    public java.util.HashMap<Integer, String> getRowMapReverse() {
+        final java.util.HashMap<Integer, String> all = new java.util.HashMap<>();
+        for (int t = 0; t < TAB_NAMES.length; t++) {
+            final AbstractConfigCell[] cells = tabCells(t);
+            for (int i = 0; i < cells.length; i++) {
+                final int index = t * 100 + i;
+                final String key = getRowKey(cells[i]);
+                all.put(index, key != null ? key : String.valueOf(index));
+            }
+        }
+        return all;
+    }
+
+    @Override
+    public void scrollToRow(String key, Runnable unknown) {
+        selectTab(tabOfKey(key), true);
+        super.scrollToRow(key, unknown);
+    }
+
+    @Override
+    public void importToRow(String key, String value, Runnable unknown) {
+        selectTab(tabOfKey(key), true);
+        super.importToRow(key, value, unknown);
+    }
+
+    // Pangu: language tools are not shown in Parvagram (cells kept, not added)
+    private final AbstractConfigCell header4 = new ConfigCellHeader(LocaleController.getString(R.string.Pangu));
+    private final AbstractConfigCell enablePanguOnSendingRow = new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnSending(), LocaleController.getString(R.string.PanguInfo));
+    private final AbstractConfigCell enablePanguOnEditingRow = new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnEditing());
+    private final AbstractConfigCell enablePanguOnReceivingRow = new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnReceiving());
+    private final AbstractConfigCell localeToDBCRow = new ConfigCellTextCheck(NekoConfig.localeToDBC);
+    private final AbstractConfigCell divider3 = new ConfigCellDivider();
 
     private static final int INTENT_PICK_CUSTOM_EMOJI_PACK = 114;
     private static final int INTENT_PICK_EXTERNAL_STICKER_DIRECTORY = 514;
@@ -207,12 +322,75 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         return true;
     }
 
+    /** "🎨  Appearance": the tab's icon (tinted as the text by the strip), a space, its name. */
+    private static CharSequence tabTitle(int tab) {
+        final android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("\u2003 "); // an em space: measured about as wide as the icon, not read out
+        final org.telegram.ui.Components.ColoredImageSpan icon = new org.telegram.ui.Components.ColoredImageSpan(TAB_ICONS[tab]);
+        icon.setSize(AndroidUtilities.dp(18));
+        sb.setSpan(icon, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append(LocaleController.getString(TAB_NAMES[tab]));
+        return sb;
+    }
+
     @SuppressLint("NewApi")
     @Override
     public View createView(Context context) {
         var superView = super.createView(context);
 
         refreshExternalStickerStorageState(); // Cell (externalStickerCacheRow): Refresh state
+
+        // [Parva] category tabs above the list; swiping the list left or right switches them
+        tabStrip = new ScrollSlidingTextTabStrip(context);
+        tabStrip.setColors(Theme.key_profile_tabSelectedLine, Theme.key_profile_tabSelectedText, Theme.key_profile_tabText, Theme.key_profile_tabSelector);
+        tabStrip.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        for (int t = 0; t < TAB_NAMES.length; t++) {
+            tabStrip.addTextTab(t, tabTitle(t));
+        }
+        tabStrip.finishAddingTabs();
+        // room at both ends of the strip, so the first and last tabs don't sit on the screen's edges
+        tabStrip.getTabsContainer().setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+        tabStrip.setInitialTabId(currentTab);
+        tabStrip.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate() {
+            @Override
+            public void onPageSelected(int id, boolean forward) {
+                selectTab(id, false);
+            }
+
+            @Override
+            public void onPageScrolled(float progress) {
+            }
+        });
+        ((FrameLayout) fragmentView).addView(tabStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TAB_STRIP_DP, Gravity.TOP | Gravity.LEFT));
+        // a hairline under the tabs
+        final View tabDivider = new View(context);
+        tabDivider.setBackgroundColor(Theme.getColor(Theme.key_divider));
+        ((FrameLayout) fragmentView).addView(tabDivider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1f / AndroidUtilities.density, Gravity.TOP | Gravity.LEFT, 0, TAB_STRIP_DP, 0, 0));
+        // The list's top margin is BlurredRecyclerView's (it pulls the list up under the action bar for the blur and
+        // sets the margin itself on attach), so the room for the tabs is padding: the first section starts under them,
+        // with a gap, and rows scroll away behind the (opaque) strip.
+        listView.setClipToPadding(false);
+        listView.setPadding(0, AndroidUtilities.dp(TAB_STRIP_DP + 8), 0, AndroidUtilities.dp(16));
+        final GestureDetector swipe = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
+                if (e1 == null || e2 == null) {
+                    return false;
+                }
+                final float dx = e2.getX() - e1.getX(), dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) > AndroidUtilities.dp(56) && Math.abs(dx) > Math.abs(dy) * 1.5f && Math.abs(velocityX) > Math.abs(velocityY)) {
+                    selectTab(currentTab + (dx < 0 ? 1 : -1), true);
+                    return true;
+                }
+                return false;
+            }
+        });
+        listView.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            @Override
+            public boolean onInterceptTouchEvent(@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+                swipe.onTouchEvent(e);
+                return false;
+            }
+        });
 
         listAdapter = new ListAdapter(context);
 
@@ -419,7 +597,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
     @Override
     public String getTitle() {
-        return LocaleController.getString("Experiment", R.string.Experiment);
+        return LocaleController.getString(R.string.ParvaAdvancedTitle);
     }
 
     @Override
@@ -552,46 +730,14 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     protected void setCanNotChange() {
         super.setCanNotChange();
 
-        cellGroup.rows.remove(customCustomChannelLabelRow);
-        if (!NaConfig.INSTANCE.getShowChannelIcon().Bool()) {
-            cellGroup.rows.add(cellGroup.rows.indexOf(showChannelIconRow) + 1, customCustomChannelLabelRow);
-        }
-
-        if (!NaConfig.INSTANCE.getShowHiddenFeature().Bool()) {
-            cellGroup.rows.remove(localPremiumRow);
-            cellGroup.rows.remove(localQuoteColorRow);
-            cellGroup.rows.remove(externalGhostModeRow);
-            cellGroup.rows.remove(enhancedFileLoaderRow);
-            cellGroup.rows.remove(disableFilteringRow);
-            cellGroup.rows.remove(unlimitedFavedStickersRow);
-            cellGroup.rows.remove(unlimitedPinnedDialogsRow);
-            cellGroup.rows.remove(enableStickerPinRow);
-
-            cellGroup.rows.remove(forceCopyRow);
-            cellGroup.rows.remove(disableFlagSecureRow);
-            cellGroup.rows.remove(hideSponsoredMessageRow);
-            cellGroup.rows.remove(ignoreBlockedRow);
-            cellGroup.rows.remove(regexFiltersEnabledRow);
-            cellGroup.rows.remove(regexFiltersEnableInChatsRow);
-            cellGroup.rows.remove(disableChatActionRow);
-            cellGroup.rows.remove(disableChoosingStickerRow);
-
-            cellGroup.rows.remove(headerStory);
-            cellGroup.rows.remove(disableStoriesRow);
-            cellGroup.rows.remove(disableSendReadStoriesRow);
-            cellGroup.rows.remove(dividerStory);
-
-            NekoConfig.localPremium.setConfigBool(false);
-            NekoConfig.setGhostMode(false);
-            NaConfig.INSTANCE.getForceCopy().setConfigBool(false);
-            NaConfig.INSTANCE.getDisableFlagSecure().setConfigBool(false);
-            NekoXConfig.disableFlagSecure = false;
-            NekoConfig.hideSponsoredMessage.setConfigBool(false);
-            NekoConfig.ignoreBlocked.setConfigBool(false);
-            NaConfig.INSTANCE.getRegexFiltersEnabled().setConfigBool(false);
-            NekoConfig.disableChatAction.setConfigBool(false);
-            NekoConfig.disableChoosingSticker.setConfigBool(false);
-            NaConfig.INSTANCE.getDisableSendReadStories().setConfigBool(false);
+        // The channel label is set only while the channel icon is off. Nagram's "hidden features" gate
+        // is gone: Parvagram shows these options in Advanced › Privacy.
+        cellGroup.rows.clear();
+        for (AbstractConfigCell c : tabCells(currentTab)) {
+            if (c == customCustomChannelLabelRow && NaConfig.INSTANCE.getShowChannelIcon().Bool()) {
+                continue;
+            }
+            cellGroup.rows.add(c);
         }
 
         addRowsToMap();

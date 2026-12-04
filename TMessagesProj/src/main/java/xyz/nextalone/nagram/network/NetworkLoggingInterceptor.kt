@@ -39,7 +39,8 @@ object NetworkLoggingInterceptor {
 
             install(Logging) {
                 logger = Logger.SIMPLE
-                level = LogLevel.ALL
+                // [Parva] nothing to logcat: requests can carry message text (translation) or keys
+                level = LogLevel.NONE
             }
 
             engine {
@@ -87,25 +88,26 @@ object NetworkLoggingInterceptor {
             return response
 
         } catch (e: Exception) {
-            errorMessage = e.message ?: "Unknown error"
+            errorMessage = NetworkLogRedaction.redactError(e.javaClass.simpleName, e.message) // [Parva] messages can quote the URL with its query
             responseTime = System.currentTimeMillis() - startTime
             throw e
 
         } finally {
-            val headersString = headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }
-            val paramsString = requestParams.entries.joinToString("&") { "${it.key}=${it.value}" }
 
+            // [Parva] requests can carry message text (translation, incl. LLM providers at any address)
+            // and keys: the log keeps address, status and timing, never queries, request headers or bodies.
+            val keepResponse = NetworkLogRedaction.mayKeepResponse(method, url, requestBody)
             val logItem = NetworkLogItem(
                 timestamp,
                 method,
-                url,
+                NetworkLogRedaction.stripQuery(url),
                 statusCode,
                 responseTime,
-                headersString,
-                requestBody ?: "",
-                paramsString,
+                "",
+                if (requestBody.isNullOrEmpty() && requestParams.isEmpty()) "" else NetworkLogRedaction.REDACTED,
+                "",
                 responseHeaders,
-                responseBody,
+                if (keepResponse) responseBody else NetworkLogRedaction.REDACTED,
                 errorMessage
             )
 
