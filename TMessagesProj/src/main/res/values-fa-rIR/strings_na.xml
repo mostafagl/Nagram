@@ -861,6 +861,8 @@
     <string name="StoryViewWarningOpenHidden">باز کن بدون دیده شدن</string>
     <string name="LongVideoMessages">ویدیو مسیج طولانی</string>
     <string name="LongVideoMessagesInfo">ویدیو مسیج به‌جای ۱ دقیقه تا ۱۰ دقیقه ضبط می‌شود. ارسال ویدیوهای خیلی طولانی بیشتر طول می‌کشد.</string>
+    <string name="BubbleSmoothCorners">گوشه‌های نرم حباب پیام</string>
+    <string name="BubbleSmoothCornersInfo">گوشه‌ها به‌جای یک کمان دایره‌ای ساده، نرم و پیوسته به لبه‌ها می‌رسند (مثل iOS)، با همان اندازهٔ گردی. اندازهٔ گردی از «گوشه‌های حباب» تنظیم می‌شود.</string>
     <string name="ParvaTranslateHeader">ترجمه</string>
     <string name="ParvaTranslateEnable">ترجمهٔ پیام‌ها</string>
     <string name="ParvaTranslateEnableInfo">روی پیامی به زبان دیگر (مثلاً انگلیسی) بزنید و «ترجمه» را انتخاب کنید: ترجمه در خود پیام نمایش داده می‌شود. متن انتخاب‌شده را هم می‌توانید از منوی انتخاب متن ترجمه کنید.</string>

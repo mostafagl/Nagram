@@ -159,6 +159,14 @@ public class ParvaChatsSettingsActivity extends ParvaPageActivity {
                     }
                 }));
         link("bubbleCorners", R.string.BubbleCornersTitle, R.string.BubbleCornersInfo, () -> presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC)));
+        check("bubbleSmoothCorners", R.string.BubbleSmoothCorners, R.string.BubbleSmoothCornersInfo,
+                () -> NekoConfig.bubbleSmoothCorners, v -> {
+                    NekoConfig.bubbleSmoothCorners = v;
+                    NekoConfig.putBoolean("bubbleSmoothCorners", v);
+                    if (parentLayout != null) {
+                        parentLayout.rebuildAllFragmentViews(false, false);
+                    }
+                });
         link("font", R.string.CustomFontTitle, R.string.CustomFontRowInfo, () -> presentFragment(new xyz.nextalone.nagram.font.FontSettingsActivity()));
         check("keepScreenOn", R.string.KeepScreenOn, R.string.KeepScreenOnInfo,
                 () -> NekoConfig.keepScreenOn, v -> {

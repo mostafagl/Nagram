@@ -63,6 +63,7 @@ public class NekoConfig {
     public static boolean archiveHidesInFolders;
     public static boolean keepScreenOn;
     public static boolean longVideoMessages;
+    public static boolean bubbleSmoothCorners = true; // [Parva] smooth (squircle) bubble corners
     public static boolean inAppPdfViewer;
     public static boolean menuHoldAndDrag;
     public static boolean musicLyrics;
@@ -340,6 +341,7 @@ public class NekoConfig {
             archiveHidesInFolders = preferences.getBoolean("archiveHidesInFolders", true);
             keepScreenOn = preferences.getBoolean("keepScreenOn", false);
             longVideoMessages = preferences.getBoolean("longVideoMessages", false);
+            bubbleSmoothCorners = preferences.getBoolean("bubbleSmoothCorners", true);
             inAppPdfViewer = preferences.getBoolean("inAppPdfViewer", true);
             menuHoldAndDrag = preferences.getBoolean("menuHoldAndDrag", true);
             musicLyrics = preferences.getBoolean("musicLyrics", true);

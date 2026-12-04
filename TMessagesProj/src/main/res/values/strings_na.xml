@@ -861,6 +861,8 @@
     <string name="StoryViewWarningOpenHidden">Open without being seen</string>
     <string name="LongVideoMessages">Long video messages</string>
     <string name="LongVideoMessagesInfo">Video messages record up to 10 minutes instead of 1. Very long ones take longer to send.</string>
+    <string name="BubbleSmoothCorners">Smooth bubble corners</string>
+    <string name="BubbleSmoothCornersInfo">Corners ease into the edges (like iOS) instead of a plain circular arc, at the same radius. The radius itself is set in Bubble corners.</string>
     <string name="ParvaTranslateHeader">Translation</string>
     <string name="ParvaTranslateEnable">Translate messages</string>
     <string name="ParvaTranslateEnableInfo">Tap a message in another language (English, for example) and choose Translate: the translation shows in the message. Selected text can be translated from the selection menu too.</string>
