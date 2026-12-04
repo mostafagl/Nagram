@@ -275,7 +275,6 @@
     <string name="StickerSettings">Sticker</string>
     <string name="ConfirmSettings">Confirmation</string>
     <string name="InteractionSettings">Interaction</string>
-    <string name="localPremium">Local Premium</string>
     <string name="nekoxPremiumGiftRemoved">Premium Gift is removed in Parvagram.</string>
     <string name="ReactionSettings">Reaction</string>
     <string name="doubleTapAndReactions">Double tap</string>

@@ -201,7 +201,7 @@ public class NekoConfig {
     public static ConfigItem disableProximityEvents = addConfig("DisableProximityEvents", configTypeBool, false);
 
     public static ConfigItem ignoreContentRestrictions = addConfig("ignoreContentRestrictions", configTypeBool, true);
-    public static ConfigItem useChatAttachMediaMenu = addConfig("UseChatAttachEnterMenu", configTypeBool, true);
+    public static ConfigItem useChatAttachMediaMenu = addConfig("ParvaTypingMenu", configTypeBool, false); // [Parva] off by default: the paperclip stays a paperclip
     public static ConfigItem disableLinkPreviewByDefault = addConfig("DisableLinkPreviewByDefault", configTypeBool, false);
     public static ConfigItem sendCommentAfterForward = addConfig("SendCommentAfterForward", configTypeBool, true);
 //    public static ConfigItem increaseVoiceMessageQuality = addConfig("IncreaseVoiceMessageQuality", configTypeBool, true);
@@ -238,7 +238,6 @@ public class NekoConfig {
     public static ConfigItem mapDriftingFixForGoogleMaps = addConfig("mapDriftingFixForGoogleMaps", configTypeBool, true);
 
     // priv branch changes
-    public static ConfigItem localPremium = addConfig("localPremium", configTypeBool, false);
 
     public static ConfigItem localeToDBC = addConfig("LocaleToDBC", configTypeBool, false);
 
@@ -588,8 +587,6 @@ public class NekoConfig {
 
         if (preferences.contains("ignoreContentRestrictions"))
             ignoreContentRestrictions.setConfigBool(preferences.getBoolean("ignoreContentRestrictions", true));
-        if (preferences.contains("useChatAttachMediaMenu"))
-            useChatAttachMediaMenu.setConfigBool(preferences.getBoolean("useChatAttachMediaMenu", true));
         if (preferences.contains("disableLinkPreviewByDefault"))
             disableLinkPreviewByDefault.setConfigBool(preferences.getBoolean("disableLinkPreviewByDefault", false));
         if (preferences.contains("sendCommentAfterForward"))

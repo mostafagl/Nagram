@@ -278,7 +278,6 @@
     <string name="StickerSettings">Autocollant</string>
     <string name="ConfirmSettings">Valider</string>
     <string name="InteractionSettings">Interaction</string>
-    <string name="localPremium">Premium local</string>
     <string name="nekoxPremiumGiftRemoved">Le Cadeau Premium a été retiré dans NekoX.</string>
     <string name="ReactionSettings">Réaction</string>
     <string name="doubleTapAndReactions">Double appui</string>

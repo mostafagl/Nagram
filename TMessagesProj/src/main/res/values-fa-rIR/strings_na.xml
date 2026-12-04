@@ -607,8 +607,6 @@
     <string name="SaveMediaBots">در چت با ربات‌ها</string>
     <string name="HideSponsoredTitle">پنهان کردن تبلیغات</string>
     <string name="HideSponsoredInfo">پیام‌های تبلیغاتی (اسپانسری) کانال‌ها نشان داده نمی‌شوند.</string>
-    <string name="LocalPremiumTitle">پریمیوم محلی</string>
-    <string name="LocalPremiumInfo">ظاهر پریمیوم (نشان و بعضی جلوه‌ها) فقط روی همین گوشی فعال می‌شود؛ حسابتان پریمیوم نمی‌شود.</string>
     <string name="GhostToggleInActionBar">دکمهٔ روح در نوار بالا</string>
     <string name="GhostToggleInActionBarInfo">با زدن، حالت روح روشن و خاموش می‌شود؛ با نگه داشتن، همین تنظیمات باز می‌شود.</string>
     <string name="GhostToggleInDrawer">حالت روح در منو</string>
@@ -863,4 +861,13 @@
     <string name="StoryViewWarningOpenHidden">باز کن بدون دیده شدن</string>
     <string name="LongVideoMessages">ویدیو مسیج طولانی</string>
     <string name="LongVideoMessagesInfo">ویدیو مسیج به‌جای ۱ دقیقه تا ۱۰ دقیقه ضبط می‌شود. ارسال ویدیوهای خیلی طولانی بیشتر طول می‌کشد.</string>
+    <string name="ParvaTranslateHeader">ترجمه</string>
+    <string name="ParvaTranslateEnable">ترجمهٔ پیام‌ها</string>
+    <string name="ParvaTranslateEnableInfo">روی پیامی به زبان دیگر (مثلاً انگلیسی) بزنید و «ترجمه» را انتخاب کنید: ترجمه در خود پیام نمایش داده می‌شود. متن انتخاب‌شده را هم می‌توانید از منوی انتخاب متن ترجمه کنید.</string>
+    <string name="ParvaTranslateTarget">ترجمه به</string>
+    <string name="ParvaTranslateProvider">سرویس ترجمه</string>
+    <string name="ParvaTranslateAppLanguage">زبان برنامه</string>
+    <string name="ParvaTranslateServiceNote">سرویس‌های رایگان، بدون حساب یا کلید. متنی که ترجمه می‌کنید مستقیم (نه از طریق پروکسی تلگرام) به سرویس انتخابی (گوگل یا مایکروسافت) فرستاده می‌شود.</string>
+    <string name="ParvaTypingMenu">منوی ⋮ هنگام تایپ</string>
+    <string name="ParvaTypingMenuInfo">هنگام تایپ، آیکن سنجاق به ⋮ تبدیل می‌شود با گزینه‌های: جایگزینی متن (یک کلمه را در متنی که نوشته‌اید پیدا و همه‌جا با کلمهٔ دیگری عوض می‌کند)، خاموش کردن پیش‌نمایش لینک و امضای پیام. خاموش باشد، آیکن سنجاق همان سنجاق می‌ماند.</string>
 </resources>

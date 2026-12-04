@@ -342,11 +342,11 @@ public final class DictationAsr {
     /** One setting for Premium (default off: the server transcribes), one without (default on), so buying or losing
      *  Premium switches to the other's. */
     private static String localTranscriptionKey(int account) {
-        return org.telegram.messenger.UserConfig.getInstance(account).isRealPremium() ? "asr_local_premium" : "asr_local_free";
+        return org.telegram.messenger.UserConfig.getInstance(account).isPremium() ? "asr_local_premium" : "asr_local_free";
     }
 
     public static boolean isLocalTranscription(int account) {
-        return prefs().getBoolean(localTranscriptionKey(account), !org.telegram.messenger.UserConfig.getInstance(account).isRealPremium());
+        return prefs().getBoolean(localTranscriptionKey(account), !org.telegram.messenger.UserConfig.getInstance(account).isPremium());
     }
 
     public static void setLocalTranscription(int account, boolean on) {

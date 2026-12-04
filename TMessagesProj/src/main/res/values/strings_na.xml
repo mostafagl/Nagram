@@ -607,8 +607,6 @@
     <string name="SaveMediaBots">In chats with bots</string>
     <string name="HideSponsoredTitle">Hide ads</string>
     <string name="HideSponsoredInfo">Hides sponsored messages in channels.</string>
-    <string name="LocalPremiumTitle">Local Premium</string>
-    <string name="LocalPremiumInfo">Unlocks Premium looks on this device only (badge, some visual features). Your account doesn\'t get Premium.</string>
     <string name="GhostToggleInActionBar">Ghost button in the top bar</string>
     <string name="GhostToggleInActionBarInfo">Tap to turn ghost mode on or off, long-press for these settings.</string>
     <string name="GhostToggleInDrawer">Ghost mode in the menu</string>
@@ -863,4 +861,13 @@
     <string name="StoryViewWarningOpenHidden">Open without being seen</string>
     <string name="LongVideoMessages">Long video messages</string>
     <string name="LongVideoMessagesInfo">Video messages record up to 10 minutes instead of 1. Very long ones take longer to send.</string>
+    <string name="ParvaTranslateHeader">Translation</string>
+    <string name="ParvaTranslateEnable">Translate messages</string>
+    <string name="ParvaTranslateEnableInfo">Tap a message in another language (English, for example) and choose Translate: the translation shows in the message. Selected text can be translated from the selection menu too.</string>
+    <string name="ParvaTranslateTarget">Translate into</string>
+    <string name="ParvaTranslateProvider">Translation service</string>
+    <string name="ParvaTranslateAppLanguage">App language</string>
+    <string name="ParvaTranslateServiceNote">Free services, no account or key. The text you translate is sent to the chosen service (Google or Microsoft), directly, not through the Telegram proxy.</string>
+    <string name="ParvaTypingMenu">Typing menu on the attach button</string>
+    <string name="ParvaTypingMenuInfo">While you type, the paperclip turns into ⋮ with: Replace text (find a word in what you typed and replace it everywhere), turn off the link preview, and sign the message. Off keeps the paperclip.</string>
 </resources>

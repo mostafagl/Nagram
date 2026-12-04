@@ -637,20 +637,7 @@ public class UserConfig extends BaseController {
         if (user == null) {
             return false;
         }
-        return user.premium || NekoConfig.localPremium.Bool();
-    }
-
-    /**
-     * The account's real Premium status, without Parvagram's local (cosmetic) Premium. The server
-     * enforces transfer speed, connection counts and file size limits by it, and tgnet's native
-     * download budget is set from it, so file transfers must use this, not {@link #isPremium()}.
-     */
-    public boolean isRealPremium() {
-        return isRealPremium(currentUser);
-    }
-
-    public static boolean isRealPremium(TLRPC.User user) {
-        return user != null && user.premium;
+        return user.premium;
     }
 
     public Long getEmojiStatus() {

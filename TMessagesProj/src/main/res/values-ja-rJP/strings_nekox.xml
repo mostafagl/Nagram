@@ -275,7 +275,6 @@
     <string name="StickerSettings">ステッカー</string>
     <string name="ConfirmSettings">確認</string>
     <string name="InteractionSettings">相互作用</string>
-    <string name="localPremium">ローカルプレミアム</string>
     <string name="nekoxPremiumGiftRemoved">NekoXでプレミアムギフトが削除されました。</string>
     <string name="ReactionSettings">反応</string>
     <string name="doubleTapAndReactions">ダブルタップ</string>

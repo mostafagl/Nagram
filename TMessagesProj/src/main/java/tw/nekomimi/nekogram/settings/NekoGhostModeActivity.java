@@ -69,7 +69,6 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
     private int filtersHeaderRow;
     private int hideSponsoredRow;
     private int regexFiltersRow;
-    private int localPremiumRow;
     private int filtersDividerRow;
 
     // customization
@@ -97,7 +96,6 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
             {R.string.SaveDeletedMediaTitle, R.string.SaveDeletedMediaInfo},
             {R.string.HideSponsoredTitle, R.string.HideSponsoredInfo},
             {R.string.RegexFiltersTitle, 0},
-            {R.string.LocalPremiumTitle, R.string.LocalPremiumInfo},
             {R.string.DeletedMarkTitle, R.string.MarkTextHint},
             {R.string.EditedMarkTitle, R.string.MarkTextHint},
             {R.string.GhostToggleInActionBar, R.string.GhostToggleInActionBarInfo},
@@ -106,7 +104,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
     };
     public static final String[] SEARCH_KEYS = {
             "ghostModeTitle", "markReadAfterSend", "useScheduledMessages", "warnBeforeStory", "keepTimedMedia", "saveDeleted", "saveEdits",
-            "saveRestricted", "saveDeletedMedia", "hideSponsored", "regexFilters", "localPremium", "deletedMark", "editedMark",
+            "saveRestricted", "saveDeletedMedia", "hideSponsored", "regexFilters", "deletedMark", "editedMark",
             "showGhostToggleInActionBar", "showGhostToggleInDrawer", "showKillButtonInDrawer",
     };
 
@@ -157,7 +155,6 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
         filtersHeaderRow = addRow();
         hideSponsoredRow = addRow("hideSponsored");
         regexFiltersRow = addRow("regexFilters");
-        localPremiumRow = addRow("localPremium");
         filtersDividerRow = addRow();
 
         customizationHeaderRow = addRow();
@@ -265,9 +262,6 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
             ((TextCheckCell) view).setChecked(NekoConfig.hideSponsoredMessage.toggleConfigBool());
         } else if (position == regexFiltersRow) {
             presentFragment(new RegexFiltersSettingActivity());
-        } else if (position == localPremiumRow) {
-            ((TextCheckCell) view).setChecked(NekoConfig.localPremium.toggleConfigBool());
-            showRestartBulletin();
         } else if (position == deletedMarkRow) {
             showTextInput(getString(R.string.DeletedMarkTitle), NekoConfig.deletedMark, "🧹", value -> {
                 NekoConfig.deletedMark = value;
@@ -434,8 +428,6 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndCheck(getString(R.string.SaveMediaBots), NekoConfig.saveMediaBots, divider);
                     } else if (position == hideSponsoredRow) {
                         check(cell, R.string.HideSponsoredTitle, R.string.HideSponsoredInfo, NekoConfig.hideSponsoredMessage.Bool(), divider);
-                    } else if (position == localPremiumRow) {
-                        check(cell, R.string.LocalPremiumTitle, R.string.LocalPremiumInfo, NekoConfig.localPremium.Bool(), divider);
                     } else if (position == showGhostToggleInActionBarRow) {
                         check(cell, R.string.GhostToggleInActionBar, R.string.GhostToggleInActionBarInfo, NekoConfig.showGhostToggleInActionBar, divider);
                     } else if (position == showGhostToggleInDrawerRow) {

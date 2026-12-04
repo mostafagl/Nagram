@@ -47406,6 +47406,26 @@ public class ChatActivity extends BaseFragment implements
         return messageObject != null && messageObject.type == MessageObject.TYPE_ARTICLE && messageObject.messageOwner != null ? messageObject.messageOwner.rich_message : null;
     }
 
+    /**
+     * [Parva] "Translate" is offered for text in another script than the target language (by default an
+     * English message when translating to Persian), and always as "Undo" for a translated message or for a poll.
+     */
+    private boolean parvaOfferTranslate(MessageObject messageObject) {
+        final String target = tw.nekomimi.nekogram.helpers.ParvaTranslate.effectiveTarget(
+                NekoConfig.translateToLang.String(), LocaleController.getInstance().getCurrentLocale().getLanguage());
+        final java.util.List<MessageObject> candidates = messageObject != null ? java.util.Collections.singletonList(messageObject)
+                : selectedObjectGroup != null ? selectedObjectGroup.messages : java.util.Collections.emptyList();
+        for (MessageObject m : candidates) {
+            if (m == null || m.messageOwner == null) {
+                continue;
+            }
+            if (m.translated || m.isPoll() || tw.nekomimi.nekogram.helpers.ParvaTranslate.shouldOffer(m.messageOwner.message, target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void nkbtn_translate(MessageObject messageObject, MessageObject.GroupedMessages group) {
         final TL_iv.RichMessage richMessageToTranslate = nkbtn_get_translate_rich_message(messageObject);
         if ((messageObject != null && NekoConfig.useTelegramTranslateInChat.Bool() && !messageObject.isPoll()) || richMessageToTranslate != null) {
@@ -49796,7 +49816,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                     if (NekoConfig.showTranslate.Bool()) {
-                        if (messageObject != null || docsWithMessages) {
+                        if ((messageObject != null || docsWithMessages) && parvaOfferTranslate(messageObject)) {
                             boolean td;
                             if (messageObject != null) {
                                 td = messageObject.translated;
@@ -50033,7 +50053,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (NekoConfig.showTranslate.Bool()) {
-                    if (messageObject != null || docsWithMessages) {
+                    if ((messageObject != null || docsWithMessages) && parvaOfferTranslate(messageObject)) {
                         boolean td;
                         if (messageObject != null) {
                             td = messageObject.translated;

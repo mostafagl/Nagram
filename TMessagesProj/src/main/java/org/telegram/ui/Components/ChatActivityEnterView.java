@@ -15998,6 +15998,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             });
             scheduledButtonAnimation.start();
         }
+        // [Parva] the calendar button appears (a message was just scheduled) or goes while text is in the
+        // field: lay the field out again, or the typed text runs under the button.
+        updateFieldRight(lastAttachVisible);
     }
 
     public void updateSendAsButton() {

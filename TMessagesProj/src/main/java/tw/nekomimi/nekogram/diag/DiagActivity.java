@@ -156,8 +156,7 @@ public class DiagActivity extends BaseFragment {
         out("package=" + BuildConfig.APPLICATION_ID + " version=" + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")");
         out("layer=" + TLRPC.LAYER + " api_id=" + BuildVars.APP_ID + " official_api_id=" + BuildConfig.APP_ID);
         out("account=" + currentAccount + " user_id=" + getUserConfig().getClientUserId()
-                + " premium(server)=" + (self != null && self.premium) + " premium(app)=" + getUserConfig().isPremium()
-                + " localPremium(Parvagram)=" + tw.nekomimi.nekogram.NekoConfig.localPremium.Bool());
+                + " premium=" + (self != null && self.premium));
         out("limits(app config): channelsLimitDefault=" + mc.channelsLimitDefault + " channelsLimitPremium=" + mc.channelsLimitPremium);
         out("dc=" + ConnectionsManager.getInstance(currentAccount).getCurrentDatacenterId()
                 + " connectionState=" + ConnectionsManager.getInstance(currentAccount).getConnectionState()

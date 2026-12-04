@@ -278,7 +278,6 @@
     <string name="StickerSettings">Sticker</string>
     <string name="ConfirmSettings">Confirmación</string>
     <string name="InteractionSettings">Interacción</string>
-    <string name="localPremium">Premium local</string>
     <string name="nekoxPremiumGiftRemoved">Regalar Premium está deshabilitado en NekoX.</string>
     <string name="ReactionSettings">Reacción</string>
     <string name="doubleTapAndReactions">Doble toque</string>

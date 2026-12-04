@@ -4,7 +4,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
@@ -94,15 +93,5 @@ public class GhostRequestFilterTest {
         assertFalse(StoryViewWarning.shouldWarn(true, false, 200, self)); // story ghost mode on: nothing is sent
         assertFalse(StoryViewWarning.shouldWarn(false, true, 200, self)); // option off
         assertFalse(StoryViewWarning.shouldWarn(true, true, 0, self));
-    }
-
-    @Test
-    public void transfersUseRealPremiumOnly() {
-        final TLRPC.TL_user user = new TLRPC.TL_user();
-        user.premium = false;
-        assertFalse(UserConfig.isRealPremium(user));
-        user.premium = true;
-        assertTrue(UserConfig.isRealPremium(user));
-        assertFalse(UserConfig.isRealPremium(null));
     }
 }

@@ -278,7 +278,6 @@
     <string name="StickerSettings">Стикеры</string>
     <string name="ConfirmSettings">Подтверждение</string>
     <string name="InteractionSettings">Взаимодействие</string>
-    <string name="localPremium">Локальный Премиум</string>
     <string name="nekoxPremiumGiftRemoved">Вы не можете подарить Premium в NekoX.</string>
     <string name="ReactionSettings">Реакция</string>
     <string name="doubleTapAndReactions">Двойное нажатие</string>

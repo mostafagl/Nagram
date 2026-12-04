@@ -278,7 +278,6 @@
     <string name="StickerSettings">貼圖</string>
     <string name="ConfirmSettings">操作確認</string>
     <string name="InteractionSettings">互動</string>
-    <string name="localPremium">本地大會員</string>
     <string name="nekoxPremiumGiftRemoved">大會員在 NekoX 中被刪除。</string>
     <string name="ReactionSettings">Reaction</string>
     <string name="doubleTapAndReactions">Double tap</string>

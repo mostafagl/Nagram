@@ -1640,6 +1640,10 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                 if (cutItem != null) {
                     cutItem.setVisible(canCut());
                 }
+                MenuItem translateItem = menu.findItem(TRANSLATE);
+                if (translateItem != null) {
+                    translateItem.setVisible(tw.nekomimi.nekogram.NekoConfig.showTranslate.Bool());
+                }
                 MenuItem pasteItem = menu.findItem(android.R.id.paste);
                 if (pasteItem != null) {
                     pasteItem.setVisible(canPaste() && clipboardHasContent());

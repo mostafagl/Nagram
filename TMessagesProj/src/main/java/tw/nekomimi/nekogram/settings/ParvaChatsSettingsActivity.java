@@ -8,6 +8,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ThemeActivity;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.ParvaTranslate;
 import xyz.nextalone.nagram.NaConfig;
 
 /** Parvagram › Chats & messages: everything Parvagram added for messages, the chat list and profiles. */
@@ -56,6 +57,8 @@ public class ParvaChatsSettingsActivity extends ParvaPageActivity {
                     NekoConfig.deletedIconColor = ICON_COLORS[i];
                     NekoConfig.putInt("deletedIconColor", ICON_COLORS[i]);
                 }));
+        check("ParvaTypingMenu", R.string.ParvaTypingMenu, R.string.ParvaTypingMenuInfo,
+                () -> NekoConfig.useChatAttachMediaMenu.Bool(), v -> NekoConfig.useChatAttachMediaMenu.setConfigBool(v));
         link("MessageHistory", R.string.MessageHistory, R.string.MessageHistoryInfo, () -> presentFragment(new xyz.nextalone.nagram.history.MessageHistoryActivity()));
         check("AllowMediaInChatPreview", R.string.AllowMediaInChatPreview, R.string.AllowMediaInChatPreviewNotice,
                 () -> NaConfig.INSTANCE.getAllowMediaInChatPreview().Bool(), v -> NaConfig.INSTANCE.getAllowMediaInChatPreview().setConfigBool(v));
@@ -78,6 +81,37 @@ public class ParvaChatsSettingsActivity extends ParvaPageActivity {
                 });
         link("hiddenStickers", R.string.HiddenStickersTitle, R.string.HiddenStickersInfo, () -> presentFragment(new HiddenStickersActivity()));
         shadow();
+
+        header(R.string.ParvaTranslateHeader);
+        check("showTranslate", R.string.ParvaTranslateEnable, R.string.ParvaTranslateEnableInfo,
+                () -> NekoConfig.showTranslate.Bool(), v -> NekoConfig.showTranslate.setConfigBool(v));
+        choice("translateTarget", R.string.ParvaTranslateTarget, () -> targetName(NekoConfig.translateToLang.String()),
+                () -> {
+                    final String[] targets = ParvaTranslate.TARGETS;
+                    final CharSequence[] names = new CharSequence[targets.length];
+                    int selected = -1;
+                    for (int i = 0; i < targets.length; i++) {
+                        names[i] = targetName(targets[i]);
+                        if (targets[i].equals(NekoConfig.translateToLang.String() == null ? "" : NekoConfig.translateToLang.String())) {
+                            selected = i;
+                        }
+                    }
+                    pickText(R.string.ParvaTranslateTarget, names, selected, i -> NekoConfig.translateToLang.setConfigString(targets[i]));
+                });
+        choice("translationProvider", R.string.ParvaTranslateProvider, () -> providerName(NekoConfig.translationProvider.Int()),
+                () -> {
+                    final int[] providers = ParvaTranslate.PROVIDERS;
+                    final CharSequence[] names = new CharSequence[providers.length];
+                    int selected = -1;
+                    for (int i = 0; i < providers.length; i++) {
+                        names[i] = providerName(providers[i]);
+                        if (providers[i] == NekoConfig.translationProvider.Int()) {
+                            selected = i;
+                        }
+                    }
+                    pickText(R.string.ParvaTranslateProvider, names, selected, i -> NekoConfig.translationProvider.setConfigInt(providers[i]));
+                });
+        info(R.string.ParvaTranslateServiceNote);
 
         header(R.string.ParvaChatListHeader);
         choice("avatarTap", R.string.AvatarTapTitle, () -> LocaleController.getString(AVATAR_TAP_NAMES[clamp(NekoConfig.avatarTapAction, AVATAR_TAP_NAMES.length)]),
@@ -166,6 +200,42 @@ public class ParvaChatsSettingsActivity extends ParvaPageActivity {
 
     interface IntSetter {
         void set(int value);
+    }
+
+    private static CharSequence targetName(String code) {
+        if (ParvaTranslate.isBlank(code)) {
+            return LocaleController.getString(R.string.ParvaTranslateAppLanguage);
+        }
+        final java.util.Locale current = LocaleController.getInstance().getCurrentLocale();
+        return new java.util.Locale(code).getDisplayLanguage(current != null ? current : java.util.Locale.getDefault());
+    }
+
+    private static CharSequence providerName(int provider) {
+        switch (provider) {
+            case 1:
+                return LocaleController.getString(R.string.ProviderGoogleTranslate);
+            case 5:
+                return LocaleController.getString(R.string.ProviderMicrosoftTranslator);
+            default:
+                return "#" + provider;
+        }
+    }
+
+    private void pickText(int title, CharSequence[] names, int selected, IntSetter setter) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final CharSequence[] items = new CharSequence[names.length];
+        for (int i = 0; i < names.length; i++) {
+            items[i] = (i == selected ? "✓ " : "") + names[i];
+        }
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(title))
+                .setItems(items, (d, which) -> {
+                    setter.set(which);
+                    refresh();
+                })
+                .create());
     }
 
     private void pick(int title, int[] names, int selected, IntSetter setter) {
