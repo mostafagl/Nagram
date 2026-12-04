@@ -88,7 +88,7 @@ object NetworkLoggingInterceptor {
             return response
 
         } catch (e: Exception) {
-            errorMessage = e.message ?: "Unknown error"
+            errorMessage = NetworkLogRedaction.redactError(e.javaClass.simpleName, e.message) // [Parva] messages can quote the URL with its query
             responseTime = System.currentTimeMillis() - startTime
             throw e
 

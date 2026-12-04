@@ -463,8 +463,8 @@ Follow-up from review:
   follows the same on/off setting.
 - `ParvaStartupMigrations` (was `LanguageToolsOff`) switches translation back on once and sets an
   unset target to Persian; Pangu and full-width conversion stay off; the local Premium value is deleted.
-- Privacy: the network log no longer stores queries, request headers/bodies or (except plain GETs that
-  aren't translations) responses, and the ktor logger no longer prints to logcat
+- Privacy: the network log no longer stores queries, request headers/bodies, error messages quoting a URL
+  or (except plain GETs that aren't translations) responses, and the ktor logger no longer prints to logcat
   (`NetworkLogRedaction`). Before, every translated text was kept in the log database.
 - Translation requests go directly, not through the Telegram proxy. The sandbox could not reach
   translate.google.com, so the endpoint is unverified here (device check needed).
@@ -478,8 +478,15 @@ Follow-up from review:
   nine-patch; grouped sides use 6dp on purpose). The circular arcs meet the edges with a curvature jump.
 - New: smooth corners (`SmoothCorner`, Figma-style smoothing 0.6) for text bubbles: same visible radius,
   each corner eases into the edges; less smoothing when the bubble is too short. Media bubbles keep
-  circular corners (the photo inside is clipped with circular corners). The cached nine-patch grows to
-  hold whole corners. Toggle "Smooth bubble corners" (on by default) in Parvagram › Chats › Appearance.
+  circular corners (the photo inside is clipped with circular corners). Toggle "Smooth bubble corners"
+  (on by default) in Parvagram › Chats › Appearance.
+- Solid-colour bubbles are drawn from a cached nine-patch, and a nine-patch drawn smaller than its fixed
+  corners squashes them. So there are two caches: a big one (about 74x62dp) holding whole smooth corners,
+  used only for bubbles at least that big, and the stock 50x40dp one for shorter bubbles, rendered with
+  circular corners (a smooth corner would cross its stretch lines). Shadow and transition images stay
+  stock and circular (the difference to a smooth edge is under 0.3dp). The cached image's alpha is set at
+  draw time, since `setAlpha` reaches only the cache of the current size.
+- Net effect: one-line bubbles keep circular corners, taller ones get smooth corners. Device check needed.
 
 ### Experimental moved to Parvagram › Advanced (tabs)
 Same cells and handlers, shown in four tabs (Appearance, Chats & media, Privacy & filters, Network &

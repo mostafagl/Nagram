@@ -68,4 +68,12 @@ public class ParvaTranslateTest {
         assertEquals("https://a.b/c", NetworkLogRedaction.stripQuery("https://a.b/c#frag"));
         assertEquals(null, NetworkLogRedaction.stripQuery(null));
     }
+
+    @Test
+    public void networkLogErrorsDropQuotedUrls() {
+        assertEquals("HttpRequestTimeoutException", NetworkLogRedaction.redactError("HttpRequestTimeoutException",
+                "Request timeout has expired [url=https://translate.google.com/translate_a/single?q=secret, request_timeout=30000 ms]"));
+        assertEquals("UnknownHostException: Unable to resolve host", NetworkLogRedaction.redactError("UnknownHostException", "Unable to resolve host"));
+        assertEquals("IOException", NetworkLogRedaction.redactError("IOException", null));
+    }
 }

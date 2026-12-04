@@ -28,6 +28,20 @@ public final class NetworkLogRedaction {
                 && url != null && url.indexOf('?') < 0 && !carriesMessageText(url);
     }
 
+    /**
+     * An error for the log: the exception class, and its message only when it quotes no URL query
+     * (ktor's timeout messages quote the whole URL, with the text to translate).
+     */
+    public static String redactError(String exceptionClass, String message) {
+        if (message == null || message.isEmpty()) {
+            return exceptionClass;
+        }
+        if (message.indexOf('?') >= 0 || message.indexOf('=') >= 0 || message.toLowerCase(Locale.ROOT).contains("translat")) {
+            return exceptionClass;
+        }
+        return exceptionClass + ": " + message;
+    }
+
     /** The URL without its query and fragment. */
     public static String stripQuery(String url) {
         if (url == null) {

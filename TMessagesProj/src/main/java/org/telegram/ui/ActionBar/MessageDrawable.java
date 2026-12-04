@@ -71,14 +71,23 @@ public class MessageDrawable extends Drawable {
     private Drawable[] shadowDrawable = new Drawable[4];
     private int[] shadowDrawableColor = new int[]{0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff};
 
+    // [Parva] rows 4-7: the big cache for smooth corners on bubbles tall and wide enough for it
     private int[][] currentBackgroundDrawableRadius = new int[][]{
+            {-1, -1, -1, -1},
+            {-1, -1, -1, -1},
+            {-1, -1, -1, -1},
+            {-1, -1, -1, -1},
             {-1, -1, -1, -1},
             {-1, -1, -1, -1},
             {-1, -1, -1, -1},
             {-1, -1, -1, -1}
     };
-    private Drawable[][] backgroundDrawable = new Drawable[4][4];
+    private Drawable[][] backgroundDrawable = new Drawable[8][4];
     private int[][] backgroundDrawableColor = new int[][]{
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
+            {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
             {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
             {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
             {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff},
@@ -376,6 +385,14 @@ public class MessageDrawable extends Drawable {
         } else {
             idx2 = 0;
         }
+        // [Parva] a nine-patch drawn smaller than its fixed corners squashes them, so only bubbles at least
+        // as big as the big cache use it; shorter ones (one line) use the stock size, where the corner gets
+        // less smoothing, as when drawn directly
+        final boolean bigCache = smoothCornersEnabled() && getBounds().width() >= bigCacheWidth() && getBounds().height() >= bigCacheHeight();
+        if (bigCache) {
+            idx2 += 4;
+        }
+        renderingSmallCache = !bigCache;
         int color;
         if (overrideColor != null) {
             color = overrideColor;
@@ -393,7 +410,7 @@ public class MessageDrawable extends Drawable {
             currentBackgroundDrawableRadius[idx2][idx] = newRad;
             renderingBackgroundCache = true;
             try {
-                Bitmap bitmap = Bitmap.createBitmap(cacheWidth(), cacheHeight(), Bitmap.Config.ARGB_8888);
+                Bitmap bitmap = Bitmap.createBitmap(bigCache ? bigCacheWidth() : dp(50), bigCache ? bigCacheHeight() : dp(40), Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
 
                 backupRect.set(getBounds());
@@ -403,7 +420,7 @@ public class MessageDrawable extends Drawable {
 
                     Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-                    LinearGradient gradientShader = new LinearGradient(0, 0, 0, cacheHeight(), new int[]{0x155F6569, 0x295F6569}, null, Shader.TileMode.CLAMP);
+                    LinearGradient gradientShader = new LinearGradient(0, 0, 0, bigCache ? bigCacheHeight() : dp(40), new int[]{0x155F6569, 0x295F6569}, null, Shader.TileMode.CLAMP);
                     shadowPaint.setShader(gradientShader);
                     shadowPaint.setColorFilter(new PorterDuffColorFilter(shadowColor, PorterDuff.Mode.MULTIPLY));
 
@@ -443,7 +460,7 @@ public class MessageDrawable extends Drawable {
 
     public Drawable getTransitionDrawable(int color) {
         if (transitionDrawable == null) {
-            Bitmap bitmap = Bitmap.createBitmap(cacheWidth(), cacheHeight(), Bitmap.Config.ARGB_8888);
+            Bitmap bitmap = Bitmap.createBitmap(dp(50), dp(40), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
 
             backupRect.set(getBounds());
@@ -451,7 +468,9 @@ public class MessageDrawable extends Drawable {
             Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             shadowPaint.setColor(0xffffffff);
             setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
+            renderingStockImage = true;
             draw(canvas, shadowPaint);
+            renderingStockImage = false;
 
             transitionDrawable = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, Color.WHITE).array(), new Rect(), null);
             setBounds(backupRect);
@@ -496,12 +515,12 @@ public class MessageDrawable extends Drawable {
                 shadowDrawableBitmap[idx].recycle();
             }
             try {
-                Bitmap bitmap = Bitmap.createBitmap(cacheWidth(), cacheHeight(), Bitmap.Config.ARGB_8888);
+                Bitmap bitmap = Bitmap.createBitmap(dp(50), dp(40), Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
 
                 Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-                LinearGradient gradientShader = new LinearGradient(0, 0, 0, cacheHeight(), new int[]{0x155F6569, 0x295F6569}, null, Shader.TileMode.CLAMP);
+                LinearGradient gradientShader = new LinearGradient(0, 0, 0, dp(40), new int[]{0x155F6569, 0x295F6569}, null, Shader.TileMode.CLAMP);
                 shadowPaint.setShader(gradientShader);
 
                 shadowPaint.setShadowLayer(2, 0, 1, 0xffffffff);
@@ -510,6 +529,7 @@ public class MessageDrawable extends Drawable {
                 } else {
                     setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
                 }
+                renderingStockImage = true;
                 draw(canvas, shadowPaint);
 
                 int centralColorHint = NinePatchBuilder.NO_COLOR;
@@ -522,11 +542,12 @@ public class MessageDrawable extends Drawable {
                     draw(canvas, shadowPaint);
                 }
 
+                renderingStockImage = false;
                 shadowDrawableBitmap[idx] = bitmap;
                 shadowDrawable[idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, centralColorHint).array(), new Rect(), null);
                 forceSetColor = true;
             } catch (Throwable ignore) {
-
+                renderingStockImage = false;
             }
         }
         int color = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);
@@ -591,6 +612,9 @@ public class MessageDrawable extends Drawable {
         if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
+                if (background.getAlpha() != alpha) {
+                    background.setAlpha(alpha); // [Parva] two caches by size: setAlpha reached only one
+                }
                 background.setBounds(bounds);
                 background.draw(canvas);
                 return;
@@ -614,7 +638,8 @@ public class MessageDrawable extends Drawable {
             nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
         }
         // [Parva] smooth corners use a longer stretch of each edge for the same visible radius
-        smoothNow = smoothCornersEnabled() && overrideRoundRadius == 0 && overrideRounding <= 0 && currentType != TYPE_MEDIA;
+        smoothNow = smoothCornersEnabled() && overrideRoundRadius == 0 && overrideRounding <= 0 && currentType != TYPE_MEDIA
+                && !(renderingBackgroundCache && renderingSmallCache) && !renderingStockImage; // stock-size images have no room: their corners must stay off the stretch lines
         if (smoothNow) {
             smoothRadV = rad;
             smoothNearV = nearRad;
@@ -686,7 +711,8 @@ public class MessageDrawable extends Drawable {
             nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
         }
         // [Parva] smooth corners use a longer stretch of each edge for the same visible radius
-        smoothNow = smoothCornersEnabled() && overrideRoundRadius == 0 && overrideRounding <= 0 && currentType != TYPE_MEDIA;
+        smoothNow = smoothCornersEnabled() && overrideRoundRadius == 0 && overrideRounding <= 0 && currentType != TYPE_MEDIA
+                && !(renderingBackgroundCache && renderingSmallCache) && !renderingStockImage; // stock-size images have no room: their corners must stay off the stretch lines
         if (smoothNow) {
             smoothRadV = rad;
             smoothNearV = nearRad;
@@ -720,19 +746,22 @@ public class MessageDrawable extends Drawable {
     }
 
     private boolean smoothNow;
+    private boolean renderingSmallCache;
+    private boolean renderingStockImage; // shadow and transition images (stock size, drawn at any bubble size)
     private float smoothRadV, smoothNearV, smoothNearB;
     private final float[] smoothBuf = new float[18];
 
     /**
-     * [Parva] the cached nine-patch must hold whole corners: a smooth corner uses 1.6x the radius of
-     * each edge, which doesn't fit the stock 50x40dp (the corner would come out smaller than set).
+     * [Parva] the big cached nine-patch holds whole smooth corners: a smooth corner uses 1.6x the radius
+     * of each edge, which doesn't fit the stock 50x40dp. The shadow and transition images stay stock size
+     * (they are drawn at any bubble size).
      */
-    private int cacheWidth() {
-        return smoothCornersEnabled() ? Math.max(dp(50), 2 * (dp(8) + Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(dp(SharedConfig.bubbleRadius)))) + dp(4)) : dp(50);
+    private int bigCacheWidth() {
+        return Math.max(dp(50), 2 * (dp(8) + Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(dp(SharedConfig.bubbleRadius)))) + dp(4));
     }
 
-    private int cacheHeight() {
-        return smoothCornersEnabled() ? Math.max(dp(40), 2 * (dp(2) + Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(dp(SharedConfig.bubbleRadius)))) + dp(4)) : dp(40);
+    private int bigCacheHeight() {
+        return Math.max(dp(40), 2 * (dp(2) + Math.round(tw.nekomimi.nekogram.helpers.SmoothCorner.budget(dp(SharedConfig.bubbleRadius)))) + dp(4));
     }
 
     public static boolean smoothCornersEnabled() {
