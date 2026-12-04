@@ -28727,6 +28727,10 @@ public class ChatActivity extends BaseFragment implements
             }
 
             addToPolls(messageObject, old);
+            // [Parva] a download the user stopped stays stopped when an update replaces the message's object
+            if (old.loadingCancelled) {
+                messageObject.loadingCancelled = true;
+            }
             if (old.richCheckboxEcho && messageObject.type == MessageObject.TYPE_ARTICLE && old.richLayout != null && messageObject.messageOwner != null) {
                 messageObject.richLayout = old.richLayout;
                 messageObject.messageOwner.rich_message = old.messageOwner.rich_message;

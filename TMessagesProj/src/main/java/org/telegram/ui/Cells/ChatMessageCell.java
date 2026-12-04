@@ -9912,7 +9912,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         boolean autoDownload = false;
                         TLRPC.Document document = messageObject.getDocument();
                         if (MessageObject.isGifDocument(document, messageObject.hasValidGroupId()) || messageObject.type == MessageObject.TYPE_ROUND_VIDEO) {
-                            autoDownload = DownloadController.getInstance(currentAccount).canDownloadMedia(currentMessageObject);
+                            // [Parva] a download the user stopped stays stopped when the cell is bound again (any update
+                            // of the chat re-binds it): the button paths already honour loadingCancelled, this one didn't
+                            autoDownload = !messageObject.loadingCancelled && DownloadController.getInstance(currentAccount).canDownloadMedia(currentMessageObject);
                         }
                         if (messageObject.isHiddenSensitive()) {
                             autoDownload = false;
@@ -15356,6 +15358,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     ) {
                         ImageLoader.getInstance().cancelForceLoadingForImageReceiver(photoImage);
                         photoImage.cancelLoadImage();
+                        if (currentMessageObject.type == MessageObject.TYPE_ROUND_VIDEO && documentAttach != null) {
+                            // [Parva] the file may also be coming down for auto-download (DownloadController's queue):
+                            // stopping the bubble's own request left that one going, so the download carried on
+                            FileLoader.getInstance(currentAccount).cancelLoadFile(documentAttach);
+                        }
                     } else if (currentMessageObject.type == MessageObject.TYPE_FILE) {
                         FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
                     }

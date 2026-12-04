@@ -3464,6 +3464,49 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return music ? fastMusicPlaybackSpeed : fastPlaybackSpeed;
     }
 
+    // [Parva] a round video stuck on its stream while its whole file is on the device plays on from the file
+    // (tw.nekomimi.nekogram.helpers.RoundPlaybackRecovery)
+    private boolean parvaFromStream, parvaRecoveryTried;
+    private Runnable parvaStallCheck;
+
+    private void parvaWatchStall(int tag, MessageObject messageObject, File file, boolean buffering) {
+        if (parvaStallCheck != null) {
+            AndroidUtilities.cancelRunOnUIThread(parvaStallCheck);
+            parvaStallCheck = null;
+        }
+        if (!buffering || !parvaFromStream || parvaRecoveryTried) {
+            return;
+        }
+        parvaStallCheck = () -> {
+            parvaStallCheck = null;
+            parvaRecoverFromFile(tag, messageObject, file, tw.nekomimi.nekogram.helpers.RoundPlaybackRecovery.STALL_MS);
+        };
+        AndroidUtilities.runOnUIThread(parvaStallCheck, tw.nekomimi.nekogram.helpers.RoundPlaybackRecovery.STALL_MS);
+    }
+
+    private void parvaRecoverFromFile(int tag, MessageObject messageObject, File file, long stalledMs) {
+        if (tag != playerNum || videoPlayer == null || file == null || playingMessageObject != messageObject) {
+            return;
+        }
+        final TLRPC.Document document = messageObject.getDocument();
+        final long length = file.exists() ? file.length() : 0;
+        if (!tw.nekomimi.nekogram.helpers.RoundPlaybackRecovery.shouldRestartFromFile(parvaFromStream, parvaRecoveryTried, stalledMs, length, document != null ? document.size : 0)) {
+            return;
+        }
+        parvaRecoveryTried = true;
+        parvaFromStream = false;
+        final long position = Math.max(0, videoPlayer.getCurrentPosition());
+        try {
+            videoPlayer.preparePlayer(Uri.fromFile(file), "other");
+            videoPlayer.seekTo(position);
+            if (!isPaused) {
+                videoPlayer.play();
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     private void updateVideoState(MessageObject messageObject, int[] playCount, boolean destroyAtEnd, boolean playWhenReady, int playbackState) {
         if (videoPlayer == null) {
             return;
@@ -3869,18 +3912,24 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             videoPlayer = new VideoPlayer();
             videoPlayer.setLooping(silent);
             int tag = ++playerNum;
+            parvaFromStream = !exists && messageObject.isRoundVideo();
+            parvaRecoveryTried = false;
             videoPlayer.setDelegate(new VideoPlayer.VideoPlayerDelegate() {
                 @Override
                 public void onStateChanged(boolean playWhenReady, int playbackState) {
                     if (tag != playerNum) {
                         return;
                     }
+                    parvaWatchStall(tag, messageObject, cacheFile, playWhenReady && playbackState == ExoPlayer.STATE_BUFFERING);
                     updateVideoState(messageObject, playCount, destroyAtEnd, playWhenReady, playbackState);
                 }
 
                 @Override
                 public void onError(VideoPlayer player, Exception e) {
                     FileLog.e(e);
+                    if (tag == playerNum) {
+                        parvaRecoverFromFile(tag, messageObject, cacheFile, Long.MAX_VALUE); // [Parva] the stream failed
+                    }
                 }
 
                 @Override

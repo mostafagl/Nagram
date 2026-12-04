@@ -542,3 +542,15 @@ and setting links switch to the right tab. Nagram's "hidden features" gate is go
 - The input's margins (emoji button, field) already follow the button's measured width, unchanged. The click (open the mini app or the commands) is unchanged.
 - Test: `BotMenuTitleWidthTest` (Robolectric, in the CI list).
 - Device-only: how it looks with a Persian bot title, collapse and expand while typing, and opening the mini app.
+
+## Round video: stop that didn't stay stopped, playback stuck after a full download — version 1262
+
+- **Stop restarted the download**:
+  - Cause 1: re-binding the bubble (any update of the chat) went through `ChatMessageCell.setMessageContent`, whose round/GIF auto-download check ignored `loadingCancelled`, so the video was requested again. The button paths already honoured the flag.
+  - Cause 2: the stop button only cancelled the bubble's own image request. A copy of the file queued by auto-download (`DownloadController`, which never retries a cancel) kept coming down.
+  - Fix: the flag is honoured on re-bind, the stop also cancels the file in `FileLoader`, and `ChatActivity.replaceMessageObjects` carries the flag to the new object when an update replaces the message.
+- **Playback stuck though fully downloaded**:
+  - Likely cause: a round video that started playing from the stream (`tg://`, before its file was all there) can stay buffering on that stream after the download completes. On a stream error, `MediaController` only logged it and stayed stuck.
+  - Fix: buffering for 3 s while playing, or a player error, when the file is now whole on the device restarts playback from the file at the same position, once per playback (`RoundPlaybackRecovery`). Partial files and playback already from the file are left alone.
+- **Tests**: `RoundPlaybackRecoveryTest` (2) ran locally and passed; it is in the CI list.
+- **Device-only**: stop staying stopped while the chat updates, and recovery from a real stall.
