@@ -442,3 +442,56 @@ Follow-up from review:
   | Pangu, full-width conversion and message translate, if previously on | `LanguageToolsOff` switches them off at startup |
 
 - **Device-only:** recording past 1 minute, and the hidden GIF tiles.
+
+
+## User requests, December 2026 (second round)
+
+### Input field and the scheduled button
+- Cause: when a message is scheduled the calendar button appears while text is in the field, but
+  `updateScheduleButton` never laid the field out again (its `updateFieldRight` call was commented out
+  upstream), so the text ran under the button. Fixed: it now calls `updateFieldRight(lastAttachVisible)`.
+- The typing ⋮ menu on the attach button (replace text, link preview, sign) is off by default (new key
+  `ParvaTypingMenu`, the old value is not migrated) and is a toggle in Parvagram › Chats; the duplicate
+  row in Nagram's chat settings is gone. "Replace text" finds a word in the typed text and replaces it.
+- Device only: schedule a message with text in the field, in both menu modes.
+
+### Translation (English to Persian)
+- Reuses Nagram's `Translator` (Google `translate_a/single`, no key; Microsoft Edge as the other free
+  provider) and the inline message translation (`MessageTrans.kt`). The message menu offers
+  "Translate" only when at least 30% of the letters are in another script than the target language
+  (`ParvaTranslate.shouldOffer`); polls and translated messages keep it. The selection toolbar item
+  follows the same on/off setting.
+- `ParvaStartupMigrations` (was `LanguageToolsOff`) switches translation back on once and sets an
+  unset target to Persian; Pangu and full-width conversion stay off; the local Premium value is deleted.
+- Privacy: the network log no longer stores queries, request headers/bodies or (except plain GETs that
+  aren't translations) responses, and the ktor logger no longer prints to logcat
+  (`NetworkLogRedaction`). Before, every translated text was kept in the log database.
+- Translation requests go directly, not through the Telegram proxy. The sandbox could not reach
+  translate.google.com, so the endpoint is unverified here (device check needed).
+
+### Local Premium removed
+- Config, rows (Ghost page and Experimental), the `isPremium`/`premiumLocked` overrides, the diagnostic
+  line and strings (all locales). `isRealPremium` callers use `isPremium` again, which is real Premium.
+
+### Bubble corners
+- Checked: the radius is consistent (`SharedConfig.bubbleRadius`, max 17, fits the 50x40dp cached
+  nine-patch; grouped sides use 6dp on purpose). The circular arcs meet the edges with a curvature jump.
+- New: smooth corners (`SmoothCorner`, Figma-style smoothing 0.6) for text bubbles: same visible radius,
+  each corner eases into the edges; less smoothing when the bubble is too short. Media bubbles keep
+  circular corners (the photo inside is clipped with circular corners). The cached nine-patch grows to
+  hold whole corners. Toggle "Smooth bubble corners" (on by default) in Parvagram › Chats › Appearance.
+
+### Experimental moved to Parvagram › Advanced (tabs)
+Same cells and handlers, shown in four tabs (Appearance, Chats & media, Privacy & filters, Network &
+storage) that switch by tapping or swiping; on the first tab a right swipe goes back. Settings search
+and setting links switch to the right tab. Nagram's "hidden features" gate is gone. Reviewed in code
+(not on a device):
+
+| Option | Result |
+| --- | --- |
+| Proxy auto switch | removed: nothing reads it (ProxyRotationController does the switching) |
+| Hide sponsored messages | removed here: same option in Ghost settings |
+| Ghost mode link | removed here: Ghost settings is its own Parvagram row |
+| Don't send story read | removed here: migrated into Ghost settings at start, then unused |
+| Local Premium | removed (see above) |
+| All other rows | kept; each config has a reader in the app (checked with grep incl. `src/main/kotlin`) |

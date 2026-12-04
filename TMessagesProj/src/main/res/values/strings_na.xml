@@ -861,6 +861,13 @@
     <string name="StoryViewWarningOpenHidden">Open without being seen</string>
     <string name="LongVideoMessages">Long video messages</string>
     <string name="LongVideoMessagesInfo">Video messages record up to 10 minutes instead of 1. Very long ones take longer to send.</string>
+    <string name="ParvaAdvancedTitle">Advanced</string>
+    <string name="ParvaTabAppearance">Appearance</string>
+    <string name="ParvaTabChats">Chats &amp; media</string>
+    <string name="ParvaTabPrivacy">Privacy &amp; filters</string>
+    <string name="ParvaTabNetwork">Network &amp; storage</string>
+    <string name="ParvaHeaderPerformance">Performance</string>
+    <string name="ParvaHeaderMedia">Media &amp; calls</string>
     <string name="BubbleSmoothCorners">Smooth bubble corners</string>
     <string name="BubbleSmoothCornersInfo">Corners ease into the edges (like iOS) instead of a plain circular arc, at the same radius. The radius itself is set in Bubble corners.</string>
     <string name="ParvaTranslateHeader">Translation</string>

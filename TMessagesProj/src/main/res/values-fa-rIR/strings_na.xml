@@ -861,6 +861,13 @@
     <string name="StoryViewWarningOpenHidden">باز کن بدون دیده شدن</string>
     <string name="LongVideoMessages">ویدیو مسیج طولانی</string>
     <string name="LongVideoMessagesInfo">ویدیو مسیج به‌جای ۱ دقیقه تا ۱۰ دقیقه ضبط می‌شود. ارسال ویدیوهای خیلی طولانی بیشتر طول می‌کشد.</string>
+    <string name="ParvaAdvancedTitle">پیشرفته</string>
+    <string name="ParvaTabAppearance">ظاهر</string>
+    <string name="ParvaTabChats">چت و رسانه</string>
+    <string name="ParvaTabPrivacy">حریم خصوصی و فیلتر</string>
+    <string name="ParvaTabNetwork">شبکه و ذخیره‌سازی</string>
+    <string name="ParvaHeaderPerformance">کارایی</string>
+    <string name="ParvaHeaderMedia">رسانه و تماس</string>
     <string name="BubbleSmoothCorners">گوشه‌های نرم حباب پیام</string>
     <string name="BubbleSmoothCornersInfo">گوشه‌ها به‌جای یک کمان دایره‌ای ساده، نرم و پیوسته به لبه‌ها می‌رسند (مثل iOS)، با همان اندازهٔ گردی. اندازهٔ گردی از «گوشه‌های حباب» تنظیم می‌شود.</string>
     <string name="ParvaTranslateHeader">ترجمه</string>

@@ -206,6 +206,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         parvaButtonsRow = addRow("parvaChats");
         parvaProxyRow = addRow("parvaConnection");
         parvaSubscriptionsRow = addRow("parvaSecurity");
+        experimentRow = addRow("experiment"); // Parvagram › Advanced (was Nagram's Experimental)
         parvaFontRow = addRow("favorites");
         parvaUpdateRow = addRow("update");
         parva2Row = addRow();
@@ -220,7 +221,6 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         } else {
             passcodeRow = -1;
         }
-        experimentRow = addRow("experiment");
         debugRow = addRow("debug");
         categories2Row = addRow();
 
@@ -311,7 +311,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                     } else if (position == passcodeRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.PasscodeNeko), R.drawable.msg_secret, divider);
                     } else if (position == experimentRow) {
-                        textCell.setTextAndIcon(LocaleController.getString(R.string.Experiment), R.drawable.msg_fave, divider);
+                        textCell.setTextAndIcon(LocaleController.getString(R.string.ParvaAdvancedTitle), R.drawable.msg_settings, divider);
                     } else if (position == debugRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.DebugMenu), R.drawable.msg_info, divider);
                     }
