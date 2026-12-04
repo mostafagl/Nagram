@@ -40,7 +40,8 @@ public final class LayerPolicy {
 
     /** The layer to declare at {@code now}, given the stored fallback deadline. */
     public static int layerFor(long now, long fallbackUntil) {
-        return fallbackUntil > 0 && now < fallbackUntil && now > fallbackUntil - RETRY_NEWER_AFTER_MS ? FALLBACK_LAYER : TLRPC.LAYER;
+        // ">=": the rejection itself sets fallbackUntil = now + RETRY, and a check in the same millisecond must see it
+        return fallbackUntil > 0 && now < fallbackUntil && now >= fallbackUntil - RETRY_NEWER_AFTER_MS ? FALLBACK_LAYER : TLRPC.LAYER;
     }
 
     /**

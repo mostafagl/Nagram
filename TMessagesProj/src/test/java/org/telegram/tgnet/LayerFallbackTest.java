@@ -48,6 +48,7 @@ public class LayerFallbackTest {
         final long until = LayerPolicy.fallbackUntilAfterRejection(now, TLRPC.LAYER);
         assertEquals(now + LayerPolicy.RETRY_NEWER_AFTER_MS, until);
         assertEquals(LayerPolicy.FALLBACK_LAYER, LayerPolicy.layerFor(now + 1, until));
+        assertEquals("same millisecond as the rejection", LayerPolicy.FALLBACK_LAYER, LayerPolicy.layerFor(now, until));
         assertEquals(TLRPC.LAYER, LayerPolicy.layerFor(until, until));
         // Nothing older to fall back to.
         assertEquals(-1, LayerPolicy.fallbackUntilAfterRejection(now, LayerPolicy.FALLBACK_LAYER));
