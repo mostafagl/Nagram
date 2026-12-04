@@ -600,7 +600,7 @@
     <string name="SaveRestrictedTitle">ذخیره از چت‌های محدودشده</string>
     <string name="SaveRestrictedInfo">کپی، ذخیره و اسکرین‌شات در کانال‌ها و گروه‌هایی که ذخیره و فوروارد را بسته‌اند.</string>
     <string name="SaveDeletedMediaTitle">نگه داشتن رسانهٔ پیام‌های حذف‌شده</string>
-    <string name="SaveDeletedMediaInfo">عکس، ویدیو و فایل پیام‌های حذف‌شده، اگر دانلود شده باشند، در پوشهٔ Download/Parvagram/Saved Attachments کپی می‌شوند.</string>
+    <string name="SaveDeletedMediaInfo">عکس، ویدیو و فایل پیام‌های حذف‌شده، اگر دانلود شده باشند، در پوشهٔ Download/Parvagram/Saved Attachments کپی می‌شوند. در چت‌های خصوصی، موسیقی، پیام صوتی و پیام ویدیویی همان موقع رسیدن دانلود می‌شوند (موسیقی تا ۲۰ مگابایت با وای‌فای و ۸ مگابایت با بقیهٔ شبکه‌ها، هر جا دانلود خودکار روشن باشد) تا بعد از حذف هم پخش شوند. چیزی که هرگز دانلود نشده قابل بازیابی نیست، چون تلگرام دیگر آن را نمی‌دهد.</string>
     <string name="SaveMediaPrivate">در چت‌های خصوصی</string>
     <string name="SaveMediaGroups">در گروه‌ها</string>
     <string name="SaveMediaChannels">در کانال‌ها</string>
@@ -886,7 +886,7 @@
     <string name="SpeechToTextAutoDetect">تشخیص خودکار</string>
     <string name="SpeechToTextOnDevice">تبدیل روی خود دستگاه</string>
     <string name="SpeechToTextOnDeviceInfo">پیام‌های صوتی روی همین گوشی به متن تبدیل می‌شوند. خصوصی: چیزی از گوشی خارج نمی‌شود.</string>
-    <string name="SpeechToTextLearnMore">**بیشتر بدانید** &lt;</string>
+    <string name="SpeechToTextLearnMore">**بیشتر بدانید** &gt;</string>
     <string name="SpeechToTextLanguages">زبان‌ها</string>
     <string name="SpeechToTextGoogleFallback">استفاده از Google برای بقیه</string>
     <string name="SpeechToTextGoogleFallbackInfo">برای زبان‌های دیگر، برنامه می‌تواند از تشخیص گفتار سیستم استفاده کند. ممکن است صدای شما به سرورهای Google یا سازندهٔ گوشی فرستاده شود.</string>

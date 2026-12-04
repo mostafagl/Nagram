@@ -512,10 +512,15 @@ and setting links switch to the right tab. Nagram's "hidden features" gate is go
   - A download still queued behind another model stops at once.
   - The row shows "12.4 MB of 34 MB" and a progress bar under the name (row height unchanged).
   - The whole section is translated into Persian.
-- **Bubble corner preview**: `MessageDrawable.PathDrawParams` cached the bubble path by bounds only, so a new radius (or smooth corners turned on or off) kept the old corners wherever the path is drawn: gradient and selected bubbles, and the chat settings preview. The radius and smooth flag are now part of the cache key. Not verified on a device.
+- **Bubble corner preview, likely cause**: `MessageDrawable.PathDrawParams` cached the bubble path by bounds only. A new radius, or smooth corners turned on or off, kept the old corners on bubbles drawn by path (gradient or selected). The radius and smooth flag are now part of the cache key. Plain-colour bubbles use the nine-patch, which was already keyed by radius, so with a plain theme the cause may lie elsewhere. Device-only.
 - **Deleted messages, media**:
   - Telegram stops serving a file once its message is deleted: refreshing the file reference asks for the message, which is gone. The client does not block it.
-  - So, in chats whose deleted messages and media are kept, music (≤ 20 MB), voice and round video messages (≤ 32 MB) now come down as they are shown, on a network where auto-download is on (`DeletedMediaPrefetch`, unit tested).
+  - So, in private non-bot chats whose deleted messages and media are kept, the stock auto-download now also takes music, voice and round video messages (`DeletedMediaPrefetch`, unit tested):
+    - music up to 20 MB on Wi-Fi and 8 MB otherwise; voice and round video up to 32 MB;
+    - only on a network whose auto-download preset is on;
+    - through the same decision that drives the receipt-time download (`MessagesStorage`, messages under 15 minutes old) and the in-chat one.
+    
+    Groups and channels follow the user's own auto-download settings.
   - A kept deleted message whose cache file was cleared plays from its copy in Saved Attachments (`MessageObject.checkMediaExistance`, `MessageHistoryController.keptMediaPath`).
   - Media that was never on the device before deletion still cannot be recovered.
 - **Activity list (chat menu, user chats)**: `ContactChangesActivity.forUser` shows one contact in four swipeable tabs:
@@ -524,7 +529,7 @@ and setting links switch to the right tab. Nagram's "hidden features" gate is go
   - **Online**: online and offline;
   - **Other**: phone, block.
   
-  Online/offline history is new: `ActivityHistory` keeps one file per account and user, bounded to 300 entries. It stores only the `updateUserStatus` online/offline statuses Telegram sends, with the device's receive time and Telegram's own time. Hidden statuses are never written. Recording follows the local last seen setting and is deleted with the account. Each empty tab says why it is empty (tracking off, contact not selected, or nothing received yet).
+  Online/offline history is new and starts with this version. An earlier history store was removed by a migration, so nothing older exists. It holds only what Telegram pushes while the app is connected: `ActivityHistory` keeps one file per account and user, bounded to 300 entries. It stores only the `updateUserStatus` online/offline statuses Telegram sends, with the device's receive time and Telegram's own time. Hidden statuses are never written. Recording follows the local last seen setting and is deleted with the account. Each empty tab says why it is empty (tracking off, contact not selected, or nothing received yet).
 - **Tests**:
   - `ActivityHistoryTest` (5) and `DeletedMediaPrefetchTest` (2) ran locally with JUnit against the real classes (a stub supplied the `ContactChanges` constants), and all 7 passed. Both are in the CI `--tests` list.
   - Device-only: tab look, stop/progress, corner preview, music prefetch and kept-copy playback, and the activity list with a second account.

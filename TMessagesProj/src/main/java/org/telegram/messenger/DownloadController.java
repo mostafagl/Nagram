@@ -1044,8 +1044,9 @@ public class DownloadController extends BaseController implements NotificationCe
             return (mask & type) != 0 ? 2 : 0;
         } else {
             final int stock = (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
-            // [Parva] in chats whose deleted messages and their media are kept, music / voice / round video come down
-            // as they are shown: once deleted, Telegram no longer serves the file (the network's preset is on here)
+            // [Parva] in private chats whose deleted messages and their media are kept, music / voice / round video come
+            // down with auto-download (as they arrive or are shown, capped): once deleted, Telegram no longer serves
+            // the file. The network's preset is on here.
             if (stock == 0 && xyz.nextalone.nagram.history.MessageHistoryController.prefetchBeforeDeletion(currentAccount, message, size)) {
                 return 1;
             }

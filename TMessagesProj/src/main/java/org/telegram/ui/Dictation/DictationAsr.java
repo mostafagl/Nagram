@@ -54,7 +54,7 @@ public final class DictationAsr {
         // [Parva] bytes of the model's file so far / in all while it downloads (the settings show them), and a stop
         // asked for from the settings
         private volatile long readBytes, totalBytes;
-        private volatile boolean stopRequested;
+        private volatile boolean stopRequested, restartAfterStop;
         private final ArrayList<Ready> waiting = new ArrayList<>();
 
         Model(String name, String[] langs, String[] tags, long bytes) {
@@ -874,8 +874,12 @@ public final class DictationAsr {
      *  {@code update}: newer files replace the ones there on any network (asked for from the settings). */
     private static void download(Model m, boolean update) {
         if (m.downloading) {
-            // [Parva] stopped while still queued behind another model, and asked for again: the queued job goes on
-            m.stopRequested = false;
+            // [Parva] stopped, and asked for again before the job ended: the job goes on if it hadn't stopped yet,
+            // else it starts again as it ends
+            if (m.stopRequested) {
+                m.stopRequested = false;
+                m.restartAfterStop = true;
+            }
             return;
         }
         m.downloading = true;
@@ -906,8 +910,15 @@ public final class DictationAsr {
             }
             m.downloading = false;
             final boolean stopped = m.stopRequested;
+            final boolean again = m.restartAfterStop && !stopped;
             m.stopRequested = false;
+            m.restartAfterStop = false;
             m.progress = 0;
+            if (again && !isDownloaded(m)) {
+                download(m, update);
+                changed();
+                return;
+            }
             if (stopped) ok = false;
             if (ok) prefs().edit().putLong("tinyasr_checked_" + m.name, System.currentTimeMillis()).apply();
             if (isDownloaded(m) && (changed || m.handle == 0)) {

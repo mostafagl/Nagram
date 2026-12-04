@@ -87,7 +87,10 @@ public final class LocalLastSeen {
     }
 
     public static synchronized void clearAccount(int account) {
-        ActivityHistory.deleteAll(historyDir(account));
+        try {
+            ActivityHistory.deleteAll(historyDir(account));
+        } catch (Throwable ignore) {
+        }
         String prefix = account + ":";
         SharedPreferences.Editor editor = prefs().edit().remove("history_" + account);
         for (String k : prefs().getAll().keySet()) if (k.startsWith(prefix)) editor.remove(k);

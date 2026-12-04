@@ -600,7 +600,7 @@
     <string name="SaveRestrictedTitle">Save from restricted chats</string>
     <string name="SaveRestrictedInfo">Copy, save and screenshot in channels and groups that block saving and forwarding.</string>
     <string name="SaveDeletedMediaTitle">Keep media of deleted messages</string>
-    <string name="SaveDeletedMediaInfo">Photos, videos and files of deleted messages are copied to Download/Parvagram/Saved Attachments, if they were downloaded.</string>
+    <string name="SaveDeletedMediaInfo">Photos, videos and files of deleted messages are copied to Download/Parvagram/Saved Attachments, if they were downloaded. In private chats, music, voice and video messages are downloaded as they arrive (music up to 20 MB on Wi-Fi, 8 MB otherwise, where auto-download is on), so they still play after a deletion. What was never downloaded cannot be recovered: Telegram no longer serves it.</string>
     <string name="SaveMediaPrivate">In private chats</string>
     <string name="SaveMediaGroups">In groups</string>
     <string name="SaveMediaChannels">In channels</string>

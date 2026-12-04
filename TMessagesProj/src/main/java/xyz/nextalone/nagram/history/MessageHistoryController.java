@@ -293,8 +293,16 @@ public final class MessageHistoryController {
         if (message == null || !isKeepingDeletedMessages() || !tw.nekomimi.nekogram.NekoConfig.saveDeletedMedia) {
             return false;
         }
-        final String kind = mediaType(message);
-        return tw.nekomimi.nekogram.helpers.DeletedMediaPrefetch.shouldPrefetch(true, isMediaKeptFor(account, MessageObject.getDialogId(message)), true, kind, size);
+        final long dialogId = MessageObject.getDialogId(message);
+        if (dialogId <= 0 || !tw.nekomimi.nekogram.NekoConfig.saveMediaPrivate) {
+            return false; // private chats only: groups and channels follow the user's own auto-download settings
+        }
+        final TLRPC.User user = org.telegram.messenger.MessagesController.getInstance(account).getUser(dialogId);
+        if (user != null && user.bot) {
+            return false;
+        }
+        final boolean wifi = org.telegram.messenger.ApplicationLoader.getAutodownloadNetworkType() == org.telegram.messenger.StatsController.TYPE_WIFI;
+        return tw.nekomimi.nekogram.helpers.DeletedMediaPrefetch.shouldPrefetch(true, true, wifi, mediaType(message), size);
     }
 
     private static final java.util.concurrent.ConcurrentHashMap<String, String> keptPaths = new java.util.concurrent.ConcurrentHashMap<>();
