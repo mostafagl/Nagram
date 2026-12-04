@@ -672,6 +672,9 @@ public class MessageDrawable extends Drawable {
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
             invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            // [Parva] the cached path is also the corners': a new radius (the chat settings' slider) or the smooth
+            // corners turned on/off draws a new one, not the old corners at the same size
+            invalidatePath |= pathDrawCacheParams.invalidateShape(rad * 2 + (smoothNow ? 1 : 0));
         } else {
             path = this.path;
             invalidatePath = true;
@@ -735,6 +738,7 @@ public class MessageDrawable extends Drawable {
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
             invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            invalidatePath |= pathDrawCacheParams.invalidateShape(rad * 2 + (smoothNow ? 1 : 0)); // [Parva] as in draw
         } else {
             path = this.path;
             invalidatePath = true;
@@ -984,6 +988,14 @@ public class MessageDrawable extends Drawable {
         Rect lastRect = new Rect();
         boolean lastDrawFullTop;
         boolean lastDrawFullBottom;
+        int lastShape = Integer.MIN_VALUE;
+
+        /** [Parva] true (once) when the corners' key ({@code rad * 2 + smooth}) changed since the path was made. */
+        boolean invalidateShape(int shape) {
+            if (lastShape == shape) return false;
+            lastShape = shape;
+            return true;
+        }
 
         public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop) {
             boolean invalidate = lastRect.isEmpty() || lastRect.top != bounds.top || lastRect.bottom != bounds.bottom || lastRect.right != bounds.right || lastRect.left != bounds.left || lastDrawFullTop != drawFullTop || lastDrawFullBottom != drawFullBottom || !drawFullTop || !drawFullBottom;

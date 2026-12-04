@@ -1043,7 +1043,13 @@ public class DownloadController extends BaseController implements NotificationCe
         if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
             return (mask & type) != 0 ? 2 : 0;
         } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
+            final int stock = (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
+            // [Parva] in chats whose deleted messages and their media are kept, music / voice / round video come down
+            // as they are shown: once deleted, Telegram no longer serves the file (the network's preset is on here)
+            if (stock == 0 && xyz.nextalone.nagram.history.MessageHistoryController.prefetchBeforeDeletion(currentAccount, message, size)) {
+                return 1;
+            }
+            return stock;
         }
     }
 

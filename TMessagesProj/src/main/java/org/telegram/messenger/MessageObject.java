@@ -12504,6 +12504,14 @@ public class MessageObject {
                 if (!mediaExists) {
                     mediaExists = file.exists();
                 }
+                if (!mediaExists && (type == TYPE_MUSIC || type == TYPE_VOICE || type == TYPE_ROUND_VIDEO || type == TYPE_VIDEO || type == TYPE_FILE)) {
+                    // [Parva] a kept deleted message whose cache file is gone plays from its copy in Saved Attachments
+                    final String kept = xyz.nextalone.nagram.history.MessageHistoryController.keptMediaPath(currentAccount, this);
+                    if (kept != null) {
+                        messageOwner.attachPath = kept;
+                        attachPathExists = true;
+                    }
+                }
             }
         }
         if (!mediaExists) {

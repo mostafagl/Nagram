@@ -51,6 +51,10 @@ public final class DictationAsr {
         private final ArrayList<Long> retired = new ArrayList<>(); // replaced handles still in use
         private boolean loadStarted, downloading;
         private volatile float progress;
+        // [Parva] bytes of the model's file so far / in all while it downloads (the settings show them), and a stop
+        // asked for from the settings
+        private volatile long readBytes, totalBytes;
+        private volatile boolean stopRequested;
         private final ArrayList<Ready> waiting = new ArrayList<>();
 
         Model(String name, String[] langs, String[] tags, long bytes) {
@@ -438,7 +442,7 @@ public final class DictationAsr {
     }
 
     public static boolean isDownloading(Model m) {
-        return m != null && m.downloading;
+        return m != null && m.downloading && !m.stopRequested; // [Parva] stopped: off at once, even while still queued
     }
 
     /** 0..1 while downloading. */
@@ -508,6 +512,27 @@ public final class DictationAsr {
         out[0] = read;
         out[1] = total;
         return !missing.isEmpty();
+    }
+
+    /** [Parva] {read, total} bytes of the model with {@code lang} downloading (total 0: not known yet); false: none. */
+    public static boolean languageBytes(String lang, long[] out) {
+        for (Model m : models()) {
+            if (m.has(lang) && isDownloading(m)) {
+                out[0] = m.readBytes;
+                out[1] = m.totalBytes > 0 ? m.totalBytes : m.bytes;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** [Parva] From the settings: stops the model's download (what is in stays in FileLoader's cache, so a new
+     *  Download goes on from there). The VAD, small and shared by all models, is left to finish. */
+    public static void stopDownload(Model m) {
+        if (m == null || !m.downloading || m.stopRequested) return;
+        m.stopRequested = true;
+        DictationModels.cancel(DictationModels.find(DictationModels.cachedList(), m.tags));
+        changed();
     }
 
     /** From the settings: download {@code m} now. */
@@ -848,9 +873,16 @@ public final class DictationAsr {
     /** Downloads the model and the VAD (or only checks the server's list for newer ones), then loads new ones.
      *  {@code update}: newer files replace the ones there on any network (asked for from the settings). */
     private static void download(Model m, boolean update) {
-        if (m.downloading) return;
+        if (m.downloading) {
+            // [Parva] stopped while still queued behind another model, and asked for again: the queued job goes on
+            m.stopRequested = false;
+            return;
+        }
         m.downloading = true;
+        m.stopRequested = false;
         m.progress = 0;
+        m.readBytes = 0;
+        m.totalBytes = 0;
         if (!new File(dir(), VAD_FILE).exists()) missingStart(VAD_FILE, DictationModels.size(DictationModels.VAD) > 0 ? DictationModels.size(DictationModels.VAD) : VAD_BYTES);
         if (!new File(dir(), m.file()).exists()) missingStart(m.file(), m.bytes);
         changed();
@@ -873,6 +905,10 @@ public final class DictationAsr {
                 if (r > 0) changed = true;
             }
             m.downloading = false;
+            final boolean stopped = m.stopRequested;
+            m.stopRequested = false;
+            m.progress = 0;
+            if (stopped) ok = false;
             if (ok) prefs().edit().putLong("tinyasr_checked_" + m.name, System.currentTimeMillis()).apply();
             if (isDownloaded(m) && (changed || m.handle == 0)) {
                 m.loadStarted = true;
@@ -890,14 +926,26 @@ public final class DictationAsr {
         if (entry == null && !f.exists()) Log.d(TAG, "tinyasr: " + file + " isn't on the server");
         final long[] lastNotify = {0};
         try {
-            return DictationModels.download(entry, f, update, (read, total) -> {
-                missingProgress(file, read, total);
-                if (total <= 0) return;
-                if (m != null) m.progress = Math.min(1f, read / (float) total);
-                final long now = SystemClock.elapsedRealtime();
-                if (now - lastNotify[0] > 100) {
-                    lastNotify[0] = now;
-                    changed();
+            return DictationModels.download(entry, f, update, new DictationModels.Progress() {
+                @Override
+                public void on(long read, long total) {
+                    missingProgress(file, read, total);
+                    if (total <= 0) return;
+                    if (m != null) {
+                        m.readBytes = read;
+                        m.totalBytes = total;
+                        m.progress = Math.min(1f, read / (float) total);
+                    }
+                    final long now = SystemClock.elapsedRealtime();
+                    if (now - lastNotify[0] > 100) {
+                        lastNotify[0] = now;
+                        changed();
+                    }
+                }
+
+                @Override
+                public boolean stopped() {
+                    return m != null && m.stopRequested;
                 }
             });
         } finally {

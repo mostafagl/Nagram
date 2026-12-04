@@ -1,0 +1,89 @@
+package tw.nekomimi.nekogram.helpers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.util.ArrayList;
+import java.util.List;
+
+public class ActivityHistoryTest {
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
+
+    @Test
+    public void onlineRenewalsInOneSessionAreOneEntryAndOfflineEndsIt() throws Exception {
+        final File f = new File(tmp.getRoot(), "0/42.log");
+        assertTrue(ActivityHistory.append(f, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1_000_000L, 1300)));
+        assertFalse(ActivityHistory.append(f, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1_060_000L, 1360)));
+        assertTrue(ActivityHistory.append(f, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 1_100_000L, 1090)));
+        assertFalse(ActivityHistory.append(f, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 1_200_000L, 1090)));
+        // a long gap: a new session even without an offline in between (one was missed)
+        assertTrue(ActivityHistory.append(f, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1_100_000L + ActivityHistory.SAME_SESSION_MS, 0)));
+        final List<ActivityHistory.Entry> read = ActivityHistory.read(f);
+        assertEquals(3, read.size());
+        assertEquals(ActivityHistory.ONLINE, read.get(0).type); // newest first
+        assertEquals(1_090_000L, read.get(1).timeMs()); // offline: Telegram's was_online
+    }
+
+    @Test
+    public void boundedToTheNewest() {
+        final File f = new File(tmp.getRoot(), "1/7.log");
+        final int n = ActivityHistory.MAX_PER_USER + 25;
+        for (int i = 0; i < n; i++) {
+            ActivityHistory.append(f, new ActivityHistory.Entry(i % 2 == 0 ? ActivityHistory.ONLINE : ActivityHistory.OFFLINE, 1000L + i, i % 2 == 0 ? 0 : i));
+        }
+        final List<ActivityHistory.Entry> read = ActivityHistory.read(f);
+        assertEquals(ActivityHistory.MAX_PER_USER, read.size());
+        assertEquals(1000L + n - 1, read.get(0).observedMs);
+        assertEquals(1000L + 25, read.get(read.size() - 1).observedMs);
+    }
+
+    @Test
+    public void malformedLinesAndMissingFilesReadAsNothing() throws Exception {
+        assertTrue(ActivityHistory.read(new File(tmp.getRoot(), "none.log")).isEmpty());
+        final File f = tmp.newFile("bad.log");
+        try (FileWriter w = new FileWriter(f)) {
+            w.write("garbage\n3,100,0\n1,-5,0\n1,200,0\n2,300,abc\n");
+        }
+        final List<ActivityHistory.Entry> read = ActivityHistory.read(f);
+        assertEquals(1, read.size());
+        assertEquals(200L, read.get(0).observedMs);
+        assertNull(ActivityHistory.decode("1,2"));
+    }
+
+    @Test
+    public void accountsAreSeparateAndDeletedTogether() {
+        final File a0 = new File(tmp.getRoot(), "0"), a1 = new File(tmp.getRoot(), "1");
+        ActivityHistory.append(new File(a0, "5.log"), new ActivityHistory.Entry(ActivityHistory.ONLINE, 10, 0));
+        ActivityHistory.append(new File(a1, "5.log"), new ActivityHistory.Entry(ActivityHistory.OFFLINE, 20, 3));
+        ActivityHistory.deleteAll(a0);
+        assertTrue(ActivityHistory.read(new File(a0, "5.log")).isEmpty());
+        assertEquals(1, ActivityHistory.read(new File(a1, "5.log")).size());
+    }
+
+    @Test
+    public void timelineTabsSortNewestFirst() {
+        final List<ActivityTimeline.Item> items = new ArrayList<>();
+        items.add(ActivityTimeline.Item.change(10, ContactChanges.TYPE_NAME, null));
+        items.add(ActivityTimeline.Item.change(30, ContactChanges.TYPE_PHONE, null));
+        items.add(ActivityTimeline.Item.activity(20, ActivityHistory.ONLINE, null));
+        items.add(ActivityTimeline.Item.change(40, ContactChanges.TYPE_PHOTO, null));
+        items.add(ActivityTimeline.Item.change(50, ContactChanges.TYPE_BLOCKED, null));
+        assertEquals(5, ActivityTimeline.forTab(items, ActivityTimeline.TAB_ALL).size());
+        assertEquals(50, ActivityTimeline.forTab(items, ActivityTimeline.TAB_ALL).get(0).timeMs);
+        final List<ActivityTimeline.Item> profile = ActivityTimeline.forTab(items, ActivityTimeline.TAB_PROFILE);
+        assertEquals(2, profile.size());
+        assertEquals(40, profile.get(0).timeMs);
+        assertEquals(1, ActivityTimeline.forTab(items, ActivityTimeline.TAB_ONLINE).size());
+        assertEquals(2, ActivityTimeline.forTab(items, ActivityTimeline.TAB_OTHER).size());
+    }
+}

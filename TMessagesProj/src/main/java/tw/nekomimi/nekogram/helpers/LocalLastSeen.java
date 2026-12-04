@@ -57,7 +57,37 @@ public final class LocalLastSeen {
         }
     }
 
+    /** [Parva] The account's online / offline history files ({@link ActivityHistory}). */
+    private static java.io.File historyDir(int account) {
+        return new java.io.File(new java.io.File(ApplicationLoader.getFilesDirFixed(), "parva_activity"), String.valueOf(account));
+    }
+
+    /**
+     * [Parva] A status Telegram sent for {@code userId} ({@code updateUserStatus}): online (until {@code expires}) or
+     * offline (last online at {@code wasOnline}) goes to the contact's activity history. Hidden statuses aren't passed
+     * here; with local last seen off nothing is recorded.
+     */
+    public static void recordStatus(int account, long userId, boolean online, int serverTime) {
+        if (userId <= 0 || !isEnabled() || userId == UserConfig.getInstance(account).getClientUserId()) {
+            return;
+        }
+        final ActivityHistory.Entry entry = new ActivityHistory.Entry(online ? ActivityHistory.ONLINE : ActivityHistory.OFFLINE, System.currentTimeMillis(), Math.max(0, serverTime));
+        final java.io.File file = new java.io.File(historyDir(account), userId + ".log");
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> ActivityHistory.append(file, entry));
+    }
+
+    /** [Parva] {@code userId}'s online / offline history on this account, newest first (read from disk: off the UI thread when long). */
+    public static java.util.List<ActivityHistory.Entry> getHistory(int account, long userId) {
+        return ActivityHistory.read(new java.io.File(historyDir(account), userId + ".log"));
+    }
+
+    /** [Parva] Deletes one contact's online / offline history. */
+    public static void clearHistory(int account, long userId) {
+        new java.io.File(historyDir(account), userId + ".log").delete();
+    }
+
     public static synchronized void clearAccount(int account) {
+        ActivityHistory.deleteAll(historyDir(account));
         String prefix = account + ":";
         SharedPreferences.Editor editor = prefs().edit().remove("history_" + account);
         for (String k : prefs().getAll().keySet()) if (k.startsWith(prefix)) editor.remove(k);

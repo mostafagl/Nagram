@@ -502,3 +502,29 @@ and setting links switch to the right tab. Nagram's "hidden features" gate is go
 | Don't send story read | removed here: migrated into Ghost settings at start, then unused |
 | Local Premium | removed (see above) |
 | All other rows | kept; each config has a reader in the app (checked with grep incl. `src/main/kotlin`) |
+
+## User requests, December 2026 (third round) — version 1260
+
+- **Advanced tabs**: each tab has an icon (palette, chats, lock, globe) tinted like its text, and the strip has room at both ends (48dp tall, hairline under it). The list sat under the strip because `BlurredRecyclerView` resets its own top margin to pull the list under the action bar; the room is now list padding (`topPadding`), so the first section starts below the tabs.
+- **Speed option (`enhancedFileLoader`)**: reviewed in code and kept, because it does something real. Downloads use Telegram's own "experimental" parameters: 512 KB parts with 8 requests at a time, instead of 128 KB and 4. Uploads of files up to 10 MB use 512 KB parts; the bytes in flight stay the same. It now turns itself off on 2G-class connections (`ApplicationLoader.isConnectionSlow`), and the row explains exactly this. No speed figures are claimed (none measured).
+- **Speech to text, model download**:
+  - The ring in the Download pill now has a stop mark. Tapping it stops the model's download through `FileLoader.cancelLoadFile`; the part already downloaded stays in the cache, so a new Download resumes from there.
+  - A download still queued behind another model stops at once.
+  - The row shows "12.4 MB of 34 MB" and a progress bar under the name (row height unchanged).
+  - The whole section is translated into Persian.
+- **Bubble corner preview**: `MessageDrawable.PathDrawParams` cached the bubble path by bounds only, so a new radius (or smooth corners turned on or off) kept the old corners wherever the path is drawn: gradient and selected bubbles, and the chat settings preview. The radius and smooth flag are now part of the cache key. Not verified on a device.
+- **Deleted messages, media**:
+  - Telegram stops serving a file once its message is deleted: refreshing the file reference asks for the message, which is gone. The client does not block it.
+  - So, in chats whose deleted messages and media are kept, music (≤ 20 MB), voice and round video messages (≤ 32 MB) now come down as they are shown, on a network where auto-download is on (`DeletedMediaPrefetch`, unit tested).
+  - A kept deleted message whose cache file was cleared plays from its copy in Saved Attachments (`MessageObject.checkMediaExistance`, `MessageHistoryController.keptMediaPath`).
+  - Media that was never on the device before deletion still cannot be recovered.
+- **Activity list (chat menu, user chats)**: `ContactChangesActivity.forUser` shows one contact in four swipeable tabs:
+  - **All**;
+  - **Profile**: photo, name, username, bio;
+  - **Online**: online and offline;
+  - **Other**: phone, block.
+  
+  Online/offline history is new: `ActivityHistory` keeps one file per account and user, bounded to 300 entries. It stores only the `updateUserStatus` online/offline statuses Telegram sends, with the device's receive time and Telegram's own time. Hidden statuses are never written. Recording follows the local last seen setting and is deleted with the account. Each empty tab says why it is empty (tracking off, contact not selected, or nothing received yet).
+- **Tests**:
+  - `ActivityHistoryTest` (5) and `DeletedMediaPrefetchTest` (2) ran locally with JUnit against the real classes (a stub supplied the `ContactChanges` constants), and all 7 passed. Both are in the CI `--tests` list.
+  - Device-only: tab look, stop/progress, corner preview, music prefetch and kept-copy playback, and the activity list with a second account.

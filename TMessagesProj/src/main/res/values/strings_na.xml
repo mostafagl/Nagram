@@ -879,4 +879,23 @@
     <string name="ParvaTranslateServiceNote">Free services, no account or key. The text you translate is sent to the chosen service (Google or Microsoft), directly, not through the Telegram proxy.</string>
     <string name="ParvaTypingMenu">Typing menu on the attach button</string>
     <string name="ParvaTypingMenuInfo">While you type, the paperclip turns into ⋮ with: Replace text (find a word in what you typed and replace it everywhere), turn off the link preview, and sign the message. Off keeps the paperclip.</string>
+    <string name="ParvaSpeechDownloadedOf">%1$s of %2$s</string>
+    <string name="ParvaEnhancedFileLoaderInfo">Downloads in 512 KB parts, 8 at a time (normally 128 KB, 4), as Telegram\'s own fast mode; small uploads use bigger parts. Off on slow (2G-class) connections.</string>
+    <string name="ParvaActivityList">Activity list</string>
+    <string name="ParvaActivityTabAll">All</string>
+    <string name="ParvaActivityTabProfile">Profile</string>
+    <string name="ParvaActivityTabOnline">Online</string>
+    <string name="ParvaActivityTabOther">Other</string>
+    <string name="ParvaActivityOpenProfile">Open profile</string>
+    <string name="ParvaActivityClearOnline">Clear online history</string>
+    <string name="ParvaActivityClearOnlineAsk">Delete this contact\'s recorded online / offline history?</string>
+    <string name="ParvaActivityOnline">Online</string>
+    <string name="ParvaActivityOffline">Went offline</string>
+    <string name="ParvaActivityLastOnlineAt">Last online %1$s</string>
+    <string name="ParvaActivityFromTelegram">As Telegram sent it to this device</string>
+    <string name="ParvaActivityOnlineEmpty">Nothing recorded yet. Online and offline are recorded from now on, only when Telegram sends them to this device. A hidden last seen is never guessed.</string>
+    <string name="ParvaActivityOnlineOff">Recording is off: turn on the local last seen in Parvagram › Privacy.</string>
+    <string name="ParvaActivityTrackingOff">Contact change tracking is off: turn it on in Parvagram › Privacy.</string>
+    <string name="ParvaActivityNotSelected">Changes are tracked only for chosen contacts, and this one isn\'t chosen.</string>
+    <string name="ParvaActivityEmpty">No changes recorded for this contact yet.</string>
 </resources>

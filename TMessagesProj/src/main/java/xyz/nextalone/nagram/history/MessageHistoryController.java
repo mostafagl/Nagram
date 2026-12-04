@@ -281,9 +281,52 @@ public final class MessageHistoryController {
                 return;
             }
             AndroidUtilities.copyFile(source, target);
+            keptPaths.remove(snap.account + "_" + snap.dialogId + "_" + snap.messageId + "_"); // looked up again
         } catch (Throwable e) {
             FileLog.e(e);
         }
+    }
+
+    /** [Parva] The media of {@code message} is fetched ahead, so a deletion still leaves it playable
+     *  (see {@link tw.nekomimi.nekogram.helpers.DeletedMediaPrefetch}); called with the network's preset on. */
+    public static boolean prefetchBeforeDeletion(int account, TLRPC.Message message, long size) {
+        if (message == null || !isKeepingDeletedMessages() || !tw.nekomimi.nekogram.NekoConfig.saveDeletedMedia) {
+            return false;
+        }
+        final String kind = mediaType(message);
+        return tw.nekomimi.nekogram.helpers.DeletedMediaPrefetch.shouldPrefetch(true, isMediaKeptFor(account, MessageObject.getDialogId(message)), true, kind, size);
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, String> keptPaths = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [Parva] The copy kept in Saved Attachments of a deleted message's media (see {@link #keepMediaCopy}), for when
+     * its cache file is gone (cache cleared): the message plays from it. Null: not a deleted message, or no copy.
+     */
+    public static String keptMediaPath(int account, MessageObject message) {
+        if ((getFlags(account, message) & FLAG_DELETED) == 0) {
+            return null;
+        }
+        final String prefix = account + "_" + message.getDialogId() + "_" + message.getId() + "_";
+        final String known = keptPaths.get(prefix);
+        if (known != null) {
+            return known.isEmpty() || !new File(known).isFile() ? null : known;
+        }
+        String found = "";
+        try {
+            final File[] files = savedAttachmentsDir().listFiles((dir, name) -> name.startsWith(prefix));
+            if (files != null) {
+                for (File f : files) {
+                    if (f.isFile() && f.length() > 0) {
+                        found = f.getAbsolutePath();
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        keptPaths.put(prefix, found);
+        return found.isEmpty() ? null : found;
     }
 
     private static boolean isMediaKeptFor(int account, long dialogId) {

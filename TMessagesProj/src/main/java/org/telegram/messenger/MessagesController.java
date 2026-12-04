@@ -20675,6 +20675,13 @@ public class MessagesController extends BaseController implements NotificationCe
                             currentUser.id = update.user_id;
                             currentUser.status = update.status;
                         }
+                        // [Parva] the contact's activity list: online / offline exactly as Telegram sent it (hidden
+                        // statuses — recently, last week, last month — are not recorded)
+                        if (update.status instanceof TLRPC.TL_userStatusOnline) {
+                            tw.nekomimi.nekogram.helpers.LocalLastSeen.recordStatus(currentAccount, update.user_id, true, update.status.expires);
+                        } else if (update.status instanceof TLRPC.TL_userStatusOffline) {
+                            tw.nekomimi.nekogram.helpers.LocalLastSeen.recordStatus(currentAccount, update.user_id, false, update.status.expires); // its was_online, kept in expires
+                        }
                         TLRPC.User toDbUser = new TLRPC.TL_user();
                         toDbUser.id = update.user_id;
                         toDbUser.status = update.status;

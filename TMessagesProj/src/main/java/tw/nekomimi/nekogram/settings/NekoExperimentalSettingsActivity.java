@@ -88,7 +88,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     }));
 
 //    private final AbstractConfigCell smoothKeyboardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.smoothKeyboard));
-    private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader));
+    private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader, LocaleController.getString(R.string.ParvaEnhancedFileLoaderInfo)));
 //    private final AbstractConfigCell proxyAutoSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.proxyAutoSwitch));
     private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("SensitiveDisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     //    private final NekomuraTGCell ignoreContentRestrictionsRow = addNekomuraTGCell(nkmrCells.new NekomuraTGTextCheck(NekoConfig.ignoreContentRestrictions, LocaleController.getString("IgnoreContentRestrictionsNotice")));
@@ -178,6 +178,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell dividerNetwork = cellGroup.appendCell(new ConfigCellDivider());
 
     private static final int[] TAB_NAMES = {R.string.ParvaTabAppearance, R.string.ParvaTabChats, R.string.ParvaTabPrivacy, R.string.ParvaTabNetwork};
+    // [Parva] an icon before each tab's name, tinted as its text (selected / not)
+    private static final int[] TAB_ICONS = {R.drawable.msg_palette, R.drawable.msg_discussion, R.drawable.msg_secret, R.drawable.msg_language};
+    private static final int TAB_STRIP_DP = 48;
     private static int currentTab; // kept while the app runs
     private ScrollSlidingTextTabStrip tabStrip;
 
@@ -319,6 +322,16 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         return true;
     }
 
+    /** "🎨  Appearance": the tab's icon (tinted as the text by the strip), a space, its name. */
+    private static CharSequence tabTitle(int tab) {
+        final android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("\u2003 "); // an em space: measured about as wide as the icon, not read out
+        final org.telegram.ui.Components.ColoredImageSpan icon = new org.telegram.ui.Components.ColoredImageSpan(TAB_ICONS[tab]);
+        icon.setSize(AndroidUtilities.dp(18));
+        sb.setSpan(icon, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append(LocaleController.getString(TAB_NAMES[tab]));
+        return sb;
+    }
+
     @SuppressLint("NewApi")
     @Override
     public View createView(Context context) {
@@ -331,9 +344,11 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         tabStrip.setColors(Theme.key_profile_tabSelectedLine, Theme.key_profile_tabSelectedText, Theme.key_profile_tabText, Theme.key_profile_tabSelector);
         tabStrip.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         for (int t = 0; t < TAB_NAMES.length; t++) {
-            tabStrip.addTextTab(t, LocaleController.getString(TAB_NAMES[t]));
+            tabStrip.addTextTab(t, tabTitle(t));
         }
         tabStrip.finishAddingTabs();
+        // room at both ends of the strip, so the first and last tabs don't sit on the screen's edges
+        tabStrip.getTabsContainer().setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
         tabStrip.setInitialTabId(currentTab);
         tabStrip.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate() {
             @Override
@@ -345,8 +360,16 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             public void onPageScrolled(float progress) {
             }
         });
-        ((FrameLayout) fragmentView).addView(tabStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP | Gravity.LEFT));
-        ((FrameLayout.LayoutParams) listView.getLayoutParams()).topMargin = AndroidUtilities.dp(44);
+        ((FrameLayout) fragmentView).addView(tabStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TAB_STRIP_DP, Gravity.TOP | Gravity.LEFT));
+        // a hairline under the tabs
+        final View tabDivider = new View(context);
+        tabDivider.setBackgroundColor(Theme.getColor(Theme.key_divider));
+        ((FrameLayout) fragmentView).addView(tabDivider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1f / AndroidUtilities.density, Gravity.TOP | Gravity.LEFT, 0, TAB_STRIP_DP, 0, 0));
+        // The list's top margin is BlurredRecyclerView's (it pulls the list up under the action bar for the blur and
+        // sets the margin itself on attach), so the room for the tabs is padding: the first section starts under them,
+        // with a gap, and rows scroll away behind the (opaque) strip.
+        listView.setClipToPadding(false);
+        listView.setPadding(0, AndroidUtilities.dp(TAB_STRIP_DP + 8), 0, AndroidUtilities.dp(16));
         final GestureDetector swipe = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {

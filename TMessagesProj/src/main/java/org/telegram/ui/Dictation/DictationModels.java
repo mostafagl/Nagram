@@ -54,6 +54,18 @@ final class DictationModels {
     public interface Progress {
         /** On the downloading thread: {@code read} of {@code total} (gzipped) bytes. */
         void on(long read, long total);
+
+        /** [Parva] The download was stopped from the settings: give up on it at once. */
+        default boolean stopped() {
+            return false;
+        }
+    }
+
+    /** [Parva] Stops FileLoader's download of {@code m}'s file (its part so far stays in the cache). */
+    static void cancel(TLRPC.TL_transcriptionModel m) {
+        if (m == null || m.document == null) return;
+        final TLRPC.Document doc = m.document;
+        AndroidUtilities.runOnUIThread(() -> FileLoader.getInstance(account()).cancelLoadFile(doc));
     }
 
     private static ArrayList<TLRPC.TL_transcriptionModel> list; // null: never fetched
@@ -277,6 +289,7 @@ final class DictationModels {
         final long t0 = SystemClock.elapsedRealtime();
         final File gz = load(doc, progress);
         if (gz == null) return -1;
+        if (progress != null && progress.stopped()) return -1; // the whole file came in as it was stopped: kept for next time
         final File tmp = new File(f.getParentFile(), f.getName() + ".part");
         try {
             f.getParentFile().mkdirs();
@@ -313,6 +326,7 @@ final class DictationModels {
         final File path = loader.getPathToAttach(doc, true);
         if (path.exists()) return path;
         final String name = FileLoader.getAttachFileName(doc);
+        if (progress != null && progress.stopped()) return null; // [Parva] stopped before its turn came
         final CountDownLatch done = new CountDownLatch(1);
         final File[] result = new File[1];
         final long[] lastEvent = {SystemClock.elapsedRealtime()};
@@ -329,8 +343,9 @@ final class DictationModels {
                     result[0] = args.length > 1 && args[1] instanceof File ? (File) args[1] : path;
                 } else if (id == NotificationCenter.fileLoadFailed) {
                     Log.d(TAG, "speech models: " + name + " download failed (" + (args.length > 1 ? args[1] : "") + ")");
-                    // a stale file reference among other things: the list is asked for again next time
-                    prefs().edit().remove(PREFS_CHECKED).apply();
+                    // a stale file reference among other things: the list is asked for again next time (not when it
+                    // was stopped from the settings)
+                    if (progress == null || !progress.stopped()) prefs().edit().remove(PREFS_CHECKED).apply();
                 } else {
                     return;
                 }
@@ -345,7 +360,13 @@ final class DictationModels {
         });
         try {
             // no word from FileLoader for this long: given up on (the next recording tries again)
-            while (!done.await(10, TimeUnit.SECONDS)) {
+            while (!done.await(250, TimeUnit.MILLISECONDS)) {
+                if (progress != null && progress.stopped()) { // [Parva] stopped from the settings
+                    Log.d(TAG, "speech models: " + name + " download stopped");
+                    // stopped while it waited its turn: FileLoader may only now have it, so it is cancelled here too
+                    AndroidUtilities.runOnUIThread(() -> loader.cancelLoadFile(doc));
+                    break;
+                }
                 if (SystemClock.elapsedRealtime() - lastEvent[0] > STALL_MS) {
                     Log.d(TAG, "speech models: " + name + " download stalled");
                     break;

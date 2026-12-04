@@ -260,6 +260,12 @@ public class SpeechSettingsActivity extends UniversalFragment {
         private long spinLast;
         private boolean downloaded, downloading, updatable, updating, on;
         private float progress;
+        // [Parva] while downloading: "12.4 MB of 34 MB" after the name, and a bar under it
+        private String bytesText;
+        private final long[] bytes = new long[2];
+        private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF bar = new RectF();
+        private final AnimatedFloat barT = new AnimatedFloat(this, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
 
         final String[] variants; // the language's variants (more than one: an arrow after the name opens them)
         View anchor; // over the name and its arrow: the variants menu grows from it
@@ -330,6 +336,12 @@ public class SpeechSettingsActivity extends UniversalFragment {
             updatable = downloaded && !downloading && DictationAsr.updatableModel(lang) != null;
             if (pill() && !downloading) label = downloaded ? UPDATE : DOWNLOAD;
             progress = model != null ? DictationAsr.languageProgress(lang) : 0;
+            bytesText = null;
+            if (downloading && DictationAsr.languageBytes(lang, bytes)) {
+                bytesText = bytes[1] > 0
+                    ? LocaleController.formatString(R.string.ParvaSpeechDownloadedOf, AndroidUtilities.formatFileSize(bytes[0]), AndroidUtilities.formatFileSize(bytes[1]))
+                    : AndroidUtilities.formatFileSize(bytes[0]);
+            }
             check.setChecked(on, isAttachedToWindow());
             if (wasDownloading && !downloading && downloaded && isAttachedToWindow() && AndroidUtilities.isAccessibilityTouchExplorationEnabled()) {
                 announceForAccessibility(LocaleController.formatString(R.string.SpeechToTextAccDownloaded, name));
@@ -351,7 +363,11 @@ public class SpeechSettingsActivity extends UniversalFragment {
         }
 
         private void onPillClick() {
-            if (downloading) return;
+            if (downloading) { // [Parva] the ring with a stop mark: stops the download
+                DictationAsr.stopDownload(model);
+                update();
+                return;
+            }
             if (!downloaded) {
                 DictationAsr.download(model);
             } else if (updatable) {
@@ -443,7 +459,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
                 return true;
             }
             if (a == android.view.MotionEvent.ACTION_DOWN) {
-                final boolean onPill = pill() && !downloading && pill.contains(e.getX(), e.getY());
+                final boolean onPill = pill() && pill.contains(e.getX(), e.getY()); // [Parva] while downloading: stop
                 pillBounce.setPressed(onPill);
                 if (onPill) return true; // the pill owns this tap: it bounces and downloads on release
             } else if (a == android.view.MotionEvent.ACTION_MOVE) {
@@ -487,9 +503,11 @@ public class SpeechSettingsActivity extends UniversalFragment {
                 canvas.drawLine(ax, cy + dp(2.5f), ax + dp(4.5f), cy - dp(2), arrowPaint);
                 nameW += dp(18);
             }
-            if (size != null) {
-                final float sizeW = sizePaint.measureText(size);
-                canvas.drawText(size, rtl ? getWidth() - dp(21) - nameW - dp(8) - sizeW : dp(21) + nameW + dp(8), baseline, sizePaint);
+            // [Parva] downloading: how much is in, of how much, in place of the size
+            final String sizeText = bytesText != null ? bytesText : size;
+            if (sizeText != null) {
+                final float sizeW = sizePaint.measureText(sizeText);
+                canvas.drawText(sizeText, rtl ? getWidth() - dp(21) - nameW - dp(8) - sizeW : dp(21) + nameW + dp(8), baseline, sizePaint);
             }
 
             final float done = downloadedT.set(!pill());
@@ -534,12 +552,36 @@ public class SpeechSettingsActivity extends UniversalFragment {
                     arc.set(pill.centerX() - r, scy - r, pill.centerX() + r, scy + r);
                     ringPaint.setColor(Theme.multAlpha(onAccent, a * busy));
                     canvas.drawArc(arc, spinAngle - 90, 360f * Math.max(.1f, Math.min(.9f, p)), false, ringPaint);
+                    if (downloading) { // [Parva] a stop mark in the ring: tapped, the download stops
+                        final float sq = dp(3.5f);
+                        pillPaint.setColor(Theme.multAlpha(onAccent, a * busy));
+                        canvas.drawRoundRect(pill.centerX() - sq, scy - sq, pill.centerX() + sq, scy + sq, dp(1), dp(1), pillPaint);
+                    }
                 }
                 canvas.restore();
                 canvas.restore();
                 if (busy > 0f || done > 0f) invalidate();
             } else {
                 spinLast = 0;
+            }
+            // [Parva] the download's progress as a bar under the name, up to the pill
+            final float barA = barT.set(downloading);
+            if (barA > 0f && !pill.isEmpty()) {
+                final float h = dp(2.5f), top = dp(42.5f); // under the name, inside the row (its height stays)
+                final float l = rtl ? pill.right + dp(16) : dp(21), r = rtl ? getWidth() - dp(21) : pill.left - dp(16);
+                if (r > l) {
+                    bar.set(l, top, r, top + h);
+                    barPaint.setColor(Theme.multAlpha(accent, .18f * barA));
+                    canvas.drawRoundRect(bar, h / 2f, h / 2f, barPaint);
+                    final float w = (r - l) * Math.max(0f, Math.min(1f, p));
+                    if (w > 0) {
+                        if (rtl) bar.set(r - w, top, r, top + h);
+                        else bar.set(l, top, l + w, top + h);
+                        barPaint.setColor(Theme.multAlpha(accent, barA));
+                        canvas.drawRoundRect(bar, h / 2f, h / 2f, barPaint);
+                    }
+                }
+                if (barA < 1f) invalidate();
             }
             if (divider) {
                 canvas.drawLine(rtl ? 0 : dp(21), getHeight() - 1, rtl ? getWidth() - dp(21) : getWidth(), getHeight() - 1, Theme.dividerPaint);

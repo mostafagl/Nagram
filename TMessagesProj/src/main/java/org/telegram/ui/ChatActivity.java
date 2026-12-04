@@ -464,6 +464,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkheaderbtn_parva_favorites = 2091;
     private final static int nkheaderbtn_parva_hide = 2092;
     private final static int nkheaderbtn_parva_stickers = 2093;
+    private final static int nkheaderbtn_parva_activity = 2094;
 
     // shared with actionbar
     public final static int nkbtn_translate = 2008;
@@ -4827,6 +4828,10 @@ public class ChatActivity extends BaseFragment implements
                 reloadMessagesItem = headerItem.lazilyAddSubItem(nkheaderbtn_reload_messages, com.google.android.gms.cast.framework.R.drawable.quantum_ic_refresh_white_24, LocaleController.getString(R.string.ClearCache));
                 headerItem.lazilyAddSubItem(nkheaderbtn_parva_favorites, R.drawable.parva_star_outline, LocaleController.getString(R.string.FavoriteMessagesInChat));
                 headerItem.lazilyAddSubItem(nkheaderbtn_parva_stickers, R.drawable.msg_sticker, LocaleController.getString(R.string.HiddenStickersToggleMenu));
+                // [Parva] the contact's activity list: its recorded profile changes and online / offline, in tabs
+                if (currentUser != null && !currentUser.self && !currentUser.bot && !UserObject.isDeleted(currentUser) && chatMode == 0) {
+                    headerItem.lazilyAddSubItem(nkheaderbtn_parva_activity, R.drawable.msg_log, LocaleController.getString(R.string.ParvaActivityList));
+                }
                 if (dialog_id != getUserConfig().getClientUserId() && chatMode == 0) {
                     headerItem.lazilyAddSubItem(nkheaderbtn_parva_lock, R.drawable.msg_secret, LocaleController.getString(R.string.ChatLockMenu));
                     headerItem.lazilyAddSubItem(nkheaderbtn_parva_hide, R.drawable.msg_archive_hide, LocaleController.getString(
@@ -46894,6 +46899,10 @@ public class ChatActivity extends BaseFragment implements
                 final boolean reveal = !tw.nekomimi.nekogram.helpers.HiddenStickers.isRevealed();
                 tw.nekomimi.nekogram.helpers.HiddenStickers.setRevealed(reveal);
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(reveal ? R.string.HiddenStickersRevealed : R.string.HiddenStickersRehidden)).show();
+            }
+        } else if (id == nkheaderbtn_parva_activity) {
+            if (currentUser != null) {
+                presentFragment(tw.nekomimi.nekogram.settings.ContactChangesActivity.forUser(currentUser.id));
             }
         } else if (id == nkheaderbtn_parva_favorites) {
             presentFragment(new tw.nekomimi.nekogram.settings.FavoriteMessagesActivity(dialog_id, this));

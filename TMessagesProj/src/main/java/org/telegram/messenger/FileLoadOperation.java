@@ -302,7 +302,10 @@ public class FileLoadOperation {
     }
 
     private void updateParams() {
-        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams || NekoConfig.enhancedFileLoader.Bool()) && !forceSmallChunk) {
+        // [Parva] the speed option: Telegram's own "experimental" download parameters (512 KB parts, 8 requests at once
+        // instead of 128 KB and 4), except on a slow connection (2G-class), where big parts only make each one slower
+        final boolean boost = NekoConfig.enhancedFileLoader.Bool() && !ApplicationLoader.isConnectionSlow();
+        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams || boost) && !forceSmallChunk) {
             downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = 8;
             maxDownloadRequestsBig = 8;
