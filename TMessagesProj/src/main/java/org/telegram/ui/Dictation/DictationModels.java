@@ -369,7 +369,7 @@ final class DictationModels {
             // no word from FileLoader for this long: given up on (the next recording tries again)
             while (!done.await(250, TimeUnit.MILLISECONDS)) {
                 if (progress != null && progress.stopped()) { // [Parva] stopped from the settings
-                    Log.d(TAG, "speech models: " + name + " download stopped");
+                    FileLog.d("Dictation: speech models: " + name + " download stopped");
                     // stopped while it waited its turn: FileLoader may only now have it, so it is cancelled here too
                     AndroidUtilities.runOnUIThread(() -> loader.cancelLoadFile(doc));
                     break;

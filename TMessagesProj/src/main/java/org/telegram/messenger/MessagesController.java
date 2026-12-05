@@ -780,7 +780,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public int getMaxFaveStickersCount() {
-        return getUserConfig().isPremium() ? stickersFavedLimitPremium : stickersFavedLimitDefault;
+        return getUserConfig().isPremium() ? config.stickersFavedLimitPremium.get() : config.stickersFavedLimitDefault.get();
     }
 
     public int getChatMaxUniqReactions(long dialogId) {

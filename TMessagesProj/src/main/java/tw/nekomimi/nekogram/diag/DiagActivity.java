@@ -157,7 +157,7 @@ public class DiagActivity extends BaseFragment {
         out("layer=" + TLRPC.LAYER + " api_id=" + BuildVars.APP_ID + " official_api_id=" + BuildConfig.APP_ID);
         out("account=" + currentAccount + " user_id=" + getUserConfig().getClientUserId()
                 + " premium=" + (self != null && self.premium));
-        out("limits(app config): channelsLimitDefault=" + mc.channelsLimitDefault + " channelsLimitPremium=" + mc.channelsLimitPremium);
+        out("limits(app config): channelsLimitDefault=" + mc.config.channelsLimitDefault.get() + " channelsLimitPremium=" + mc.config.channelsLimitPremium.get());
         out("dc=" + ConnectionsManager.getInstance(currentAccount).getCurrentDatacenterId()
                 + " connectionState=" + ConnectionsManager.getInstance(currentAccount).getConnectionState()
                 + " proxy=" + SharedConfig.isProxyEnabled() + (SharedConfig.currentProxy != null ? " type=" + SharedConfig.currentProxy.settings.getType() : ""));
