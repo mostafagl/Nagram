@@ -52,6 +52,48 @@ public class ContactChangesTest {
         for (File f : dir.listFiles()) f.delete();
     }
 
+    @Test public void archiveDeletionHonorsPhotoContactAndAccountScope() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        ApplicationLoader.applicationContext = context;
+        ContactChanges changes = ContactChanges.getInstance(0);
+        File dir = changes.archiveDirectory();
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        File otherDir = ContactChanges.getInstance(1).archiveDirectory();
+        assertTrue(otherDir.isDirectory() || otherDir.mkdirs());
+        File selected = new File(dir, "123_1.jpg");
+        File sibling = new File(dir, "123_2.jpg");
+        File otherContact = new File(dir, "1234_1.jpg");
+        File otherAccount = new File(otherDir, selected.getName());
+        File unrelated = new File(dir, "unrelated.jpg");
+        File[] fixtures = {selected, sibling, otherContact, otherAccount, unrelated};
+        try {
+            for (File file : fixtures) assertTrue(file.createNewFile());
+            android.content.SharedPreferences prefs = context.getSharedPreferences("parva_contact_changes_0", Context.MODE_PRIVATE);
+            prefs.edit().putString("photo_meta_123_1.jpg", "selected").putString("photo_meta_123_2.jpg", "sibling").apply();
+            assertTrue(changes.deleteArchiveFiles(123, otherContact.getName()));
+            assertTrue(otherContact.exists());
+            assertTrue(changes.deleteArchiveFiles(123, "../" + sibling.getName()));
+            assertTrue(sibling.exists());
+            assertTrue(changes.deleteArchiveFiles(123, selected.getName()));
+            assertFalse(selected.exists());
+            assertFalse(prefs.contains("photo_meta_123_1.jpg"));
+            assertTrue(sibling.exists());
+            assertTrue(prefs.contains("photo_meta_123_2.jpg"));
+            assertTrue(changes.deleteArchiveFiles(123, null));
+            assertFalse(sibling.exists());
+            assertFalse(prefs.contains("photo_meta_123_2.jpg"));
+            assertTrue(otherContact.exists());
+            assertTrue(otherAccount.exists());
+            assertTrue(unrelated.exists());
+            assertTrue(changes.deleteArchiveFiles(0, null));
+            assertFalse(otherContact.exists());
+            assertTrue(otherAccount.exists());
+            assertTrue(unrelated.exists());
+        } finally {
+            for (File file : fixtures) file.delete();
+        }
+    }
+
     @Test public void oldSnapshotsMigrateAndProfileTextKeepsSeparators() throws Exception {
         Class<?> c = Class.forName(ContactChanges.class.getName() + "$Snapshot");
         Method decode = c.getDeclaredMethod("decode", String.class);

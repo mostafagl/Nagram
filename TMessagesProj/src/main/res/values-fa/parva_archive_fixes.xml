@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ContactPhotoResumeSaving">ادامه ثبت عکس های جدید</string>
+    <string name="ContactPhotoStopSaving">توقف ثبت عکس های جدید</string>
+    <string name="ContactPhotoDeleteAllLocal">حذف همه عکس های آرشیوشده</string>
+    <string name="ContactPhotoDeleteOne">حذف این عکس از آرشیو</string>
+    <string name="ContactPhotoDeleteOneAsk">فقط همین نسخه ذخیره شده از این دستگاه حذف شود؟</string>
+    <string name="ContactPhotoDeleteFailed">بعضی از عکس های انتخاب شده حذف نشدند. دوباره امتحان کنید</string>
+    <string name="ContactPhotoOpenUnavailable">این عکس آرشیوشده دیگر روی این دستگاه در دسترس نیست</string>
+</resources>
