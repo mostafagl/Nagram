@@ -58,13 +58,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Determine native cache key
+        id: native-key
+        shell: bash
+        run: |
+          set -o pipefail
+          # Git tree IDs cover tracked files and pinned submodules without walking
+          # their downloaded contents again after the CMake build.
+          input=$(git ls-tree HEAD -- TMessagesProj/jni TMessagesProj/build.gradle TMessagesProj_Modules buildSrc bin run gradle gradlew build.gradle settings.gradle gradle.properties | sha256sum | cut -d ' ' -f 1)
+          echo "value=native-v2-ndk27.2.12479018-${{ matrix.flavor }}-$input" >> "$GITHUB_OUTPUT"
       - name: Native Cache
         id: cache
         uses: actions/cache@v6
         with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-${{ matrix.flavor }}
+          path: TMessagesProj/src/main/libs/${{ matrix.flavor }}
+          key: ${{ steps.native-key.outputs.value }}
       - name: Checkout Library
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -94,6 +102,17 @@ jobs:
           export NATIVE_TARGET="${{ matrix.flavor }}"
           ./run init libs
           ./run libs native
+      - name: Verify native libraries
+        run: |
+          test -s "TMessagesProj/src/main/libs/${{ matrix.flavor }}/libtmessages.49.so"
+          test -s "TMessagesProj/src/main/libs/${{ matrix.flavor }}/libtwidget.so"
+      - name: Upload native libraries for this build
+        uses: actions/upload-artifact@v7
+        with:
+          name: parva-native-${{ matrix.flavor }}
+          path: TMessagesProj/src/main/libs/${{ matrix.flavor }}/*.so
+          if-no-files-found: error
+          retention-days: 3
   build:
     name: Gradle Build
     runs-on: ubuntu-latest
@@ -106,24 +125,23 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Native Cache (armeabi-v7a)
-        uses: actions/cache@v6
+      - name: Download this run's native libraries
+        uses: actions/download-artifact@v8
         with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-armeabi-v7a
-      - name: Native Cache (arm64-v8a)
-        uses: actions/cache@v6
-        with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-arm64-v8a
-      - name: Native Cache (x86_64)
-        uses: actions/cache@v6
-        with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-x86_64
+          pattern: parva-native-*
+          path: ${{ runner.temp }}/parva-native
+      - name: Stage native libraries for Android packaging
+        run: |
+          set -e
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            from="$RUNNER_TEMP/parva-native/parva-native-$abi"
+            test -s "$from/libtmessages.49.so"
+            test -s "$from/libtwidget.so"
+            dest="TMessagesProj/src/main/libs/$abi"
+            rm -rf "$dest"
+            mkdir -p "$dest"
+            cp "$from/"*.so "$dest/"
+          done
       - name: Checkout Library
         run: |
           git submodule update --init
