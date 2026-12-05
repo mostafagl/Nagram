@@ -58,16 +58,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Fetch Status
+      - name: Determine native cache key
+        id: native-key
+        shell: bash
         run: |
-          sed -i 's/\/\///g' settings.gradle
+          set -o pipefail
+          # Git tree IDs cover tracked files and pinned submodules without walking
+          # their downloaded contents again after the CMake build.
+          input=$(git ls-tree HEAD -- TMessagesProj/jni TMessagesProj/build.gradle TMessagesProj_Modules buildSrc bin run gradle gradlew build.gradle settings.gradle gradle.properties | sha256sum | cut -d ' ' -f 1)
+          echo "value=native-v2-ndk27.2.12479018-${{ matrix.flavor }}-$input" >> "$GITHUB_OUTPUT"
       - name: Native Cache
         id: cache
         uses: actions/cache@v6
         with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-${{ matrix.flavor }}
+          path: TMessagesProj/src/main/libs/${{ matrix.flavor }}
+          key: ${{ steps.native-key.outputs.value }}
       - name: Checkout Library
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -97,6 +102,17 @@ jobs:
           export NATIVE_TARGET="${{ matrix.flavor }}"
           ./run init libs
           ./run libs native
+      - name: Verify native libraries
+        run: |
+          test -s "TMessagesProj/src/main/libs/${{ matrix.flavor }}/libtmessages.49.so"
+          test -s "TMessagesProj/src/main/libs/${{ matrix.flavor }}/libtwidget.so"
+      - name: Upload native libraries for this build
+        uses: actions/upload-artifact@v7
+        with:
+          name: parva-native-${{ matrix.flavor }}
+          path: TMessagesProj/src/main/libs/${{ matrix.flavor }}/*.so
+          if-no-files-found: error
+          retention-days: 3
   build:
     name: Gradle Build
     runs-on: ubuntu-latest
@@ -109,27 +125,23 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Fetch Status
+      - name: Download this run's native libraries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: parva-native-*
+          path: ${{ runner.temp }}/parva-native
+      - name: Stage native libraries for Android packaging
         run: |
-          sed -i 's/\/\///g' settings.gradle
-      - name: Native Cache (armeabi-v7a)
-        uses: actions/cache@v6
-        with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-armeabi-v7a
-      - name: Native Cache (arm64-v8a)
-        uses: actions/cache@v6
-        with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-arm64-v8a
-      - name: Native Cache (x86_64)
-        uses: actions/cache@v6
-        with:
-          path: |
-            TMessagesProj/src/main/libs
-          key: ${{ hashFiles('TMessagesProj/jni/**', 'bin/libs/native.sh') }}-x86_64
+          set -e
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            from="$RUNNER_TEMP/parva-native/parva-native-$abi"
+            test -s "$from/libtmessages.49.so"
+            test -s "$from/libtwidget.so"
+            dest="TMessagesProj/src/main/libs/$abi"
+            rm -rf "$dest"
+            mkdir -p "$dest"
+            cp "$from/"*.so "$dest/"
+          done
       - name: Checkout Library
         run: |
           git submodule update --init
@@ -263,7 +275,8 @@ jobs:
           export EXTRA_ABI_X86_64=true
           # Lets V2RayTelegramProbeTest send its probe to a real Telegram DC (the runner can reach Telegram).
           export PARVA_NETWORK_TESTS=1
-          ./gradlew TMessagesProj:testReleaseUnitTest --tests '*AyuGhostUtilsTest' --tests '*ContactChangesTest' --tests '*LocalLastSeenTest' --tests '*ProxyRotationHealthTest' --tests '*V2RaySubscriptionNamesTest' --tests '*GifPlaybackPolicyTest' --tests '*ManualProxyChecksTest' --tests '*FolderArchiveRuleTest' --tests '*NotificationAvatarLoadsTest' --tests '*V2RayTelegramProbeTest' --tests '*KeepScreenOnTest' --tests '*V2RayLocalSocksAuthTest' --tests '*GhostRequestFilterTest' --tests '*ProxyQualityStoreTest' --tests '*V2RayHysteria2Test' --tests '*LayerFallbackTest' --tests '*ParvaTranslateTest' --tests '*ParvaStartupMigrationsTest' --tests '*SmoothCornerTest' --tests '*ActivityHistoryTest' --tests '*DeletedMediaPrefetchTest' --tests '*BotMenuTitleWidthTest' --tests '*RoundPlaybackRecoveryTest' --build-cache --no-configuration-cache -PparvaDevelopmentBuild=false
+          # AGP 9 otherwise creates unit tests only for the tested (debug) build type.
+          ./gradlew TMessagesProj:testReleaseUnitTest -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests '*AyuGhostUtilsTest' --tests '*ContactChangesTest' --tests '*LocalLastSeenTest' --tests '*ProxyRotationHealthTest' --tests '*V2RaySubscriptionNamesTest' --tests '*GifPlaybackPolicyTest' --tests '*ManualProxyChecksTest' --tests '*FolderArchiveRuleTest' --tests '*NotificationAvatarLoadsTest' --tests '*V2RayTelegramProbeTest' --tests '*KeepScreenOnTest' --tests '*V2RayLocalSocksAuthTest' --tests '*GhostRequestFilterTest' --tests '*ProxyQualityStoreTest' --tests '*V2RayHysteria2Test' --tests '*LayerFallbackTest' --tests '*ParvaTranslateTest' --tests '*ParvaStartupMigrationsTest' --tests '*SmoothCornerTest' --tests '*ActivityHistoryTest' --tests '*DeletedMediaPrefetchTest' --tests '*BotMenuTitleWidthTest' --tests '*RoundPlaybackRecoveryTest' --build-cache --no-configuration-cache -PparvaDevelopmentBuild=false
           R=TMessagesProj/build/test-results/testReleaseUnitTest
           for f in $R/TEST-*.xml; do grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f" || true; done
           if grep -q '<testcase name="realTelegramDcAnswers"[^>]*/>' $R/TEST-org.telegram.utils.proxy.V2RayTelegramProbeTest.xml; then
@@ -374,7 +387,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash bin/scripts/uitest/run.sh apk
       - name: Publish screenshots
-        if: always() && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost'
+        if: always() && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost' && (github.head_ref || github.ref_name) != 'sync/telegram-13.4.4-preview'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash bin/scripts/uitest/publish.sh
@@ -384,7 +397,7 @@ jobs:
           name: ui-test
           path: uitest-out
   release:
-    name: Publish latest build to Releases
+    name: Publish validated prerelease
     runs-on: ubuntu-latest
     needs:
       - build
@@ -422,7 +435,7 @@ jobs:
             mkdir out
             cp apk/*arm64-v8a*.apk out/Parvagram-Diag-arm64-v8a.apk
             cp apk/*armeabi-v7a*.apk out/Parvagram-Diag-armeabi-v7a.apk
-            gh release create "$TAG" -R "$REPO" --prerelease --target "$SHA" \
+            gh release create "$TAG" -R "$REPO" --prerelease --latest=false --target "$SHA" \
               --title "Parvagram Diagnostics (separate app)" \
               --notes "Separate diagnostic app (com.mostafagl.parvagram.diag). Installs next to Parvagram and does not touch it. Settings > Parvagram > Diagnostics." \
               out/Parvagram-Diag-arm64-v8a.apk out/Parvagram-Diag-armeabi-v7a.apk
@@ -465,14 +478,7 @@ jobs:
           را بردارید و ذخیره کنید. پرواگرام هر چند ساعت گیت‌هاب را بررسی می‌کند و بالای فهرست چت‌ها
           «نسخهٔ جدید» را نشان می‌دهد؛ با زدن آن به‌روزرسانی داخل خود برنامه دریافت و نصب می‌شود.
           NOTES
-          gh release create "$TAG" -R "$REPO" --prerelease --target "$SHA" \
+          gh release create "$TAG" -R "$REPO" --prerelease --latest=false --target "$SHA" \
             --title "Parvagram $VERSION · $DATE" --notes-file notes.md \
             out/Parvagram-arm64-v8a.apk out/Parvagram-armeabi-v7a.apk
-          # The old fixed "parvagram-latest" pre-release is replaced by per-build releases.
-          gh release delete parvagram-latest -R "$REPO" --cleanup-tag -y || true
-          # Keep the 5 newest build pre-releases; published releases are never touched.
-          gh release list -R "$REPO" --limit 100 --json tagName,isPrerelease,createdAt \
-            --jq '[.[] | select(.isPrerelease and (.tagName | startswith("build-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
-          while read -r old; do
-            gh release delete "$old" -R "$REPO" --cleanup-tag -y || true
-          done
+          # This branch publishes only its validated prerelease; leave existing tags and releases untouched.

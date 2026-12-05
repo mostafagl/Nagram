@@ -57,6 +57,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.GalleryPhotoPool;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
@@ -66,6 +67,8 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.utils.gallery.GallerySnapshot;
+import org.telegram.utils.gallery.GalleryStore;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -525,7 +528,17 @@ public class DocumentSelectActivity extends BaseFragment {
                     HashMap<Object, Object> selectedPhotos = new HashMap<>();
                     ArrayList<Object> selectedPhotosOrder = new ArrayList<>();
 
-                    PhotoPickerActivity fragment = new PhotoPickerActivity(0, MediaController.allMediaAlbumEntry, selectedPhotos, selectedPhotosOrder, 0, chatActivity != null, chatActivity, false);
+                    final GallerySnapshot snapshot = GalleryStore.getInstance().snapshot();
+                    if (snapshot == null || snapshot.allMedia == null) {
+                        // Cold or empty MediaStore: use the system picker instead of entering image search.
+                        if (delegate != null) {
+                            removeSelfFromStack();
+                            delegate.startDocumentSelectActivity();
+                        }
+                        return;
+                    }
+                    final MediaController.AlbumEntry album = new MediaController.AlbumEntry(snapshot.allMedia, new GalleryPhotoPool());
+                    PhotoPickerActivity fragment = new PhotoPickerActivity(0, album, selectedPhotos, selectedPhotosOrder, 0, chatActivity != null, chatActivity, false);
                     fragment.setDocumentsPicker(true);
                     fragment.setDelegate(new PhotoPickerActivity.PhotoPickerActivityDelegate() {
                         @Override

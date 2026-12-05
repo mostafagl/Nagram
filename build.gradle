@@ -1,3 +1,5 @@
+import groovy.xml.XmlSlurper
+
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
     repositories {
@@ -6,16 +8,16 @@ buildscript {
         maven { url "https://plugins.gradle.org/m2/" }
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath 'com.android.tools.build:gradle:9.5.2'
         classpath 'com.google.gms:google-services:4.5.0'
 //        classpath 'com.huawei.agconnect:agcp:1.9.1.301'
         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0"
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"
 
         // db
         classpath "io.objectbox:objectbox-gradle-plugin:5.4.2"
         // json
-        classpath "org.jetbrains.kotlin:kotlin-serialization:2.1.0"
+        classpath "org.jetbrains.kotlin:kotlin-serialization:2.2.10"
     }
 }
 

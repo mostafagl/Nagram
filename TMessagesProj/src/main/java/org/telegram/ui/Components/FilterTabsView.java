@@ -938,6 +938,15 @@ public class FilterTabsView extends FrameLayout {
     private int allTabsWidth;
 
     private int additionalTabWidth;
+    private int extraTabWidth;
+
+    /** extra width added to every tab (and its selector) when there is no "All Chats" tab to spread them */
+    public void setExtraTabWidth(int width) {
+        if (extraTabWidth != width) {
+            extraTabWidth = width;
+            requestLayout();
+        }
+    }
 
     private boolean animatingIndicator;
     private float animatingIndicatorProgress;
@@ -1822,19 +1831,20 @@ public class FilterTabsView extends FrameLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (!tabs.isEmpty()) {
             final int width = MeasureSpec.getSize(widthMeasureSpec) - listViewPaddingH * 2;
-            int trueTabsWidth;
-            Tab firstTab = findDefaultTab();
-            if (firstTab != null && !NekoConfig.hideAllTab.Bool())  {
+            final Tab firstTab = findDefaultTab();
+            final int newAdditionalWidth;
+            if (firstTab != null && !NekoConfig.hideAllTab.Bool()) {
                 firstTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
-                int tabWith = firstTab.getWidth(false);
+                final int oldTabWidth = firstTab.getWidth(false);
                 firstTab.setTitle(allTabsWidth > width ? LocaleController.getString(R.string.FilterAllChatsShort) : LocaleController.getString(R.string.FilterAllChats), null, false);
-                trueTabsWidth = allTabsWidth - tabWith;
-                trueTabsWidth += firstTab.getWidth(false);
+                final int trueTabsWidth = allTabsWidth - oldTabWidth + firstTab.getWidth(false);
+                newAdditionalWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
             } else {
-                trueTabsWidth = allTabsWidth;
+                // News tabs and screens hiding "All Chats" still need swipe-indicator positions.
+                newAdditionalWidth = extraTabWidth;
             }
-            int prevWidth = additionalTabWidth;
-            additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
+            final int prevWidth = additionalTabWidth;
+            additionalTabWidth = newAdditionalWidth;
             if (prevWidth != additionalTabWidth) {
                 ignoreLayout = true;
                 RecyclerView.ItemAnimator animator = listView.getItemAnimator();

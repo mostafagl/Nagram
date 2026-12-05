@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ParvaProxyCleanupNothingConfirmed">هیچ کانفیگی در دو تست معتبر به عنوان بدون پاسخ تایید نشد</string>
+    <string name="ParvaProxyCleanupSkipped">تعداد کانفیگ هایی که نتیجه تستشان نامشخص بود و دست نخورده ماندند: %1$d</string>
+</resources>
