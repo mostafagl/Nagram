@@ -35,15 +35,20 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 ?: error("Apply com.android.application before org.telegram.build-app-plugin")
         val telegramApp = project.extensions.create("telegramApp", TelegramAppExtension::class.java)
 
-        // Only release is built for every flavor; other build types only for afat.
-        androidComponents.beforeVariants { variant ->
-            val flavors = variant.productFlavors.map { it.second }
-            if (variant.buildType != "release" && "afat" !in flavors) {
-                variant.enable = false
+        // Parvagram builds the usual debug/release variants of the core app directly.
+        // Upstream wrapper apps still use their minApi flavors and version-code suffixes.
+        val isCoreApp = project.path == ":TMessagesProj"
+        if (!isCoreApp) {
+            androidComponents.beforeVariants { variant ->
+                val flavors = variant.productFlavors.map { it.second }
+                if (variant.buildType != "release" && "afat" !in flavors) {
+                    variant.enable = false
+                }
             }
         }
 
         androidComponents.onVariants { variant ->
+            if (isCoreApp) return@onVariants
             val flavor = variant.productFlavors.single { it.first == "minApi" }.second
             val abiVersionCode = ABI_VERSION_CODES[flavor]
                 ?: error("No version code digit for flavor '$flavor' in ${project.path}")
