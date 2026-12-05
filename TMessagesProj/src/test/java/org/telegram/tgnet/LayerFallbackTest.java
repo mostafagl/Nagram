@@ -13,8 +13,8 @@ import org.robolectric.annotation.Config;
 import org.telegram.messenger.ApplicationLoader;
 
 /**
- * The server answered CONNECTION_LAYER_INVALID to layer 234 for this app's api_id: the client falls back
- * to layer 233, so TLRPC must read the layer-233 layouts of every response type that changed in 234.
+ * Layer 233 is this fork's compatibility fallback. Exercise it independently of the newest layer,
+ * and preserve the layer-233 and layer-234 wire-format fixtures when upgrading Telegram.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = android.app.Application.class, sdk = 28)
@@ -54,7 +54,10 @@ public class LayerFallbackTest {
         assertEquals(-1, LayerPolicy.fallbackUntilAfterRejection(now, LayerPolicy.FALLBACK_LAYER));
         // A clock set far back must not pin the client to the old layer.
         assertEquals(TLRPC.LAYER, LayerPolicy.layerFor(until - 2 * LayerPolicy.RETRY_NEWER_AFTER_MS, until));
-        assertEquals(LayerPolicy.FALLBACK_LAYER + 1, TLRPC.LAYER);
+        // Keep the established fallback covered by the wire-format fixtures below.
+        // An upstream layer bump does not establish support for its immediate predecessor.
+        assertEquals(233, LayerPolicy.FALLBACK_LAYER);
+        assertTrue(TLRPC.LAYER > LayerPolicy.FALLBACK_LAYER);
     }
 
     @Test public void rejectionIsPersistedAndAppliesOnlyOnce() {
