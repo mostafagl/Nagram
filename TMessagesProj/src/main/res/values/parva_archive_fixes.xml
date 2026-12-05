@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ContactPhotoResumeSaving">Resume saving new photos</string>
+    <string name="ContactPhotoStopSaving">Stop saving new photos</string>
+    <string name="ContactPhotoDeleteAllLocal">Delete all archived photos</string>
+    <string name="ContactPhotoDeleteOne">Delete this archived photo</string>
+    <string name="ContactPhotoDeleteOneAsk">Delete only this saved copy from this device?</string>
+    <string name="ContactPhotoDeleteFailed">Some selected photos could not be deleted. Try again.</string>
+    <string name="ContactPhotoOpenUnavailable">This archived photo is no longer available on this device.</string>
+</resources>

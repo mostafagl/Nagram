@@ -835,6 +835,7 @@ public class ChatActivity extends BaseFragment implements
     public String quickReplyShortcut;
     private int chatMode;
     private int scheduledMessagesCount = -1;
+    private int scheduledStorageRefreshIndex = -1;
     public boolean isSubscriberSuggestions;
 
     private String reportTitle;
@@ -14233,6 +14234,20 @@ public class ChatActivity extends BaseFragment implements
         return false;
     }
 
+    private void refreshEmptyScheduledHistory() {
+        // A scheduled send can open this fragment during its optimistic notification.
+        // If the initial read raced the write, reconcile as soon as storage has the row.
+        if (isFinished || !firstMessagesLoaded || forceHistoryEmpty
+                || messagesDict[0].size() != 0 || scheduledStorageRefreshIndex != -1) {
+            return;
+        }
+        scheduledStorageRefreshIndex = lastLoadIndex++;
+        waitingForLoad.add(scheduledStorageRefreshIndex);
+        getMessagesController().loadMessages(dialog_id, mergeDialogId, false, initialMessagesSize,
+                0, 0, true, 0, classGuid, MessagesController.LOAD_FROM_UNREAD, 0,
+                MODE_SCHEDULED, threadMessageId, replyMaxReadId, scheduledStorageRefreshIndex, isTopic);
+    }
+
     private void openScheduledMessages() {
         openScheduledMessages(0, false);
     }
@@ -22511,6 +22526,9 @@ public class ChatActivity extends BaseFragment implements
         long currentUserId = getUserConfig().getClientUserId();
         int mode = (Integer) args[14];
         boolean isCache = (Boolean) args[3];
+        if (mode == MODE_SCHEDULED && isCache && queryLoadIndex == scheduledStorageRefreshIndex) {
+            scheduledStorageRefreshIndex = -1;
+        }
         boolean postponedScroll = postponedScrollToLastMessageQueryIndex > 0 && queryLoadIndex == postponedScrollToLastMessageQueryIndex;
         boolean fakePostponedScroll = this.fakePostponedScroll;
         this.fakePostponedScroll = false;
@@ -26134,10 +26152,14 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (id == NotificationCenter.scheduledMessagesUpdated) {
             long did = (Long) args[0];
-            boolean fromCache = (boolean) args[2];
+            int storedCount = (Integer) args[1];
+            boolean fromStorage = (Boolean) args[2];
             if (dialog_id == did) {
+                if (chatMode == MODE_SCHEDULED && fromStorage && storedCount > 0) {
+                    refreshEmptyScheduledHistory();
+                }
                 if (!isTopic) {
-                    scheduledMessagesCount = (Integer) args[1];
+                    scheduledMessagesCount = storedCount;
                     updateScheduledInterface(openAnimationEnded);
                 } else if (chatMode == 0) {
                     final int dialogCount = (Integer) args[1];

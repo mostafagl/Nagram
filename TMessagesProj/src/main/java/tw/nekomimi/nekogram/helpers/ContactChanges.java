@@ -497,17 +497,45 @@ public final class ContactChanges implements NotificationCenter.NotificationCent
     }
 
     public void clearArchive(long userId) {
-        cancelArchiveWork();
+        clearArchive(userId, null, null);
+    }
+
+    /** Delete only archive-owned files, never the source photo or another account's data. */
+    public void clearArchive(long userId, String photoName, Utilities.Callback<Boolean> done) {
+        if (photoName == null) {
+            cancelArchiveWork();
+        }
         Utilities.globalQueue.postRunnable(() -> {
-            java.io.File[] files = archiveDirectory().listFiles();
-            SharedPreferences.Editor editor = data().edit();
-            if (files != null) for (java.io.File file : files) {
-                if (isArchiveFile(file) && (userId == 0 || file.getName().startsWith(userId + "_")) && file.delete()) {
-                    editor.remove("photo_meta_" + file.getName());
-                }
+            boolean success = deleteArchiveFiles(userId, photoName);
+            if (done != null) {
+                AndroidUtilities.runOnUIThread(() -> done.run(success));
             }
-            editor.apply();
         });
+    }
+
+    // Runs on globalQueue, the same queue that copies archive files.
+    boolean deleteArchiveFiles(long userId, String photoName) {
+        java.io.File directory = archiveDirectory();
+        java.io.File[] files = directory.listFiles();
+        if (files == null) {
+            return !directory.exists();
+        }
+        SharedPreferences.Editor editor = data().edit();
+        boolean success = true;
+        for (java.io.File file : files) {
+            String name = file.getName();
+            if (!isArchiveFile(file) || (userId != 0 && !name.startsWith(userId + "_"))
+                    || (photoName != null && (!name.endsWith(".jpg") || !photoName.equals(name)))) {
+                continue;
+            }
+            if (file.delete()) {
+                editor.remove("photo_meta_" + name);
+            } else {
+                success = false;
+            }
+        }
+        editor.apply();
+        return success;
     }
 
     private void nextPhoto() {

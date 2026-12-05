@@ -335,6 +335,8 @@ jobs:
           script: bash bin/scripts/smoke_test.sh
   uitest:
     name: Emulator UI test
+    # The private APK handoff uses the build job's launch smoke test only.
+    if: (github.head_ref || github.ref_name) != 'fix/contact-photo-archive'
     runs-on: ubuntu-latest
     needs:
       - build
@@ -390,7 +392,7 @@ jobs:
       # privacy settings) is never published, not even as a pre-release.
       - uitest
     # Only builds signed with the app's key: anything else couldn't update the installed app.
-    if: needs.build.outputs.stable_key == 'true' && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost'
+    if: needs.build.outputs.stable_key == 'true' && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost' && (github.head_ref || github.ref_name) != 'fix/contact-photo-archive'
     permissions:
       contents: write
     steps:

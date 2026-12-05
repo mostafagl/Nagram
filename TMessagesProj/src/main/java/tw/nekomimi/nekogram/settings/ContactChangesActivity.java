@@ -475,8 +475,10 @@ public class ContactChangesActivity extends BaseFragment {
     }
 
     private void showArchive() {
+        if (getParentActivity() == null) return;
+        final long scope = timelineUserId;
         final ContactChanges changes = ContactChanges.getInstance(currentAccount);
-        final java.io.File[] files = changes.getArchivedPhotos(timelineUserId);
+        final java.io.File[] files = changes.getArchivedPhotos(scope);
         if (files != null) java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity())
                 .setTitle(LocaleController.getString(R.string.ContactPhotoArchive));
@@ -492,21 +494,79 @@ public class ContactChangesActivity extends BaseFragment {
             }
             builder.setItems(labels, (dialog, which) -> showPhotoComparison(files[which]));
         }
-        if (timelineUserId != 0) {
-            boolean excluded = ContactChanges.archiveExcluded(currentAccount).contains(String.valueOf(timelineUserId));
-            builder.setNeutralButton(LocaleController.getString(excluded ? R.string.ContactPhotoInclude : R.string.ContactPhotoExclude),
-                    (d, w) -> ContactChanges.setArchiveExcluded(currentAccount, timelineUserId, !excluded));
+        if (scope != 0) {
+            boolean excluded = ContactChanges.archiveExcluded(currentAccount).contains(String.valueOf(scope));
+            builder.setNeutralButton(LocaleController.getString(excluded
+                            ? R.string.ContactPhotoResumeSaving : R.string.ContactPhotoStopSaving),
+                    (d, w) -> {
+                        ContactChanges.setArchiveExcluded(currentAccount, scope, !excluded);
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (scope == timelineUserId) showArchive();
+                        });
+                    });
         }
-        builder.setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) -> showDialog(
-                new AlertDialog.Builder(getParentActivity()).setTitle(LocaleController.getString(R.string.ContactPhotoArchive))
-                        .setMessage(LocaleController.getString(R.string.ContactPhotoDeleteAsk))
-                        .setPositiveButton(LocaleController.getString(R.string.Delete), (confirm, button) -> changes.clearArchive(timelineUserId))
-                        .setNegativeButton(LocaleController.getString(R.string.Cancel), null).create()));
+        if (files != null && files.length > 0) {
+            builder.setPositiveButton(LocaleController.getString(R.string.ContactPhotoDeleteAllLocal),
+                    (d, w) -> AndroidUtilities.runOnUIThread(() -> confirmArchiveDelete(scope, null)));
+        }
         builder.setNegativeButton(LocaleController.getString(R.string.Close), null);
         showDialog(builder.create());
     }
 
+    private void confirmArchiveDelete(long userId, String photoName) {
+        if (getParentActivity() == null) return;
+        final long archiveScope = timelineUserId;
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(R.string.ContactPhotoArchive))
+                .setMessage(LocaleController.getString(photoName == null
+                        ? R.string.ContactPhotoDeleteAsk : R.string.ContactPhotoDeleteOneAsk))
+                .setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) ->
+                        ContactChanges.getInstance(currentAccount).clearArchive(userId, photoName, success -> {
+                            if (getParentActivity() == null || archiveScope != timelineUserId) return;
+                            if (success) {
+                                showArchive();
+                            } else {
+                                showArchiveMessage(R.string.ContactPhotoDeleteFailed);
+                            }
+                        }))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null).create());
+    }
+
+    private void showArchiveMessage(int message) {
+        if (getParentActivity() == null) return;
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(R.string.ContactPhotoArchive))
+                .setMessage(LocaleController.getString(message))
+                .setPositiveButton(LocaleController.getString(R.string.Close), null).create());
+    }
+
+    private void openArchivedPhoto(java.io.File archived) {
+        if (getParentActivity() == null) return;
+        if (!archived.isFile() || !archived.canRead()) {
+            showArchiveMessage(R.string.ContactPhotoOpenUnavailable);
+            return;
+        }
+        // The archive is app-private. Show it here instead of handing its path to ACTION_VIEW.
+        org.telegram.ui.Components.BackupImageView image =
+                new org.telegram.ui.Components.BackupImageView(getParentActivity());
+        image.setAspectFit(true);
+        final int side = Math.max(1, Math.min(720, Math.round(AndroidUtilities.displaySize.x / AndroidUtilities.density)));
+        image.setImage(archived.getAbsolutePath(), side + "_" + side, (android.graphics.drawable.Drawable) null);
+        FrameLayout container = new FrameLayout(getParentActivity());
+        final int height = Math.max(1, Math.min(AndroidUtilities.dp(480), AndroidUtilities.displaySize.y * 3 / 5));
+        container.addView(image, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(R.string.ContactPhotoArchived))
+                .setView(container)
+                .setPositiveButton(LocaleController.getString(R.string.Close), null).create());
+    }
+
     private void showPhotoComparison(java.io.File archived) {
+        if (getParentActivity() == null) return;
+        if (!archived.isFile()) {
+            showArchiveMessage(R.string.ContactPhotoOpenUnavailable);
+            return;
+        }
         long userId = Long.parseLong(archived.getName().split("_")[0]);
         TLRPC.User user = getMessagesController().getUser(userId);
         android.widget.LinearLayout layout = new android.widget.LinearLayout(getParentActivity());
@@ -527,12 +587,11 @@ public class ContactChangesActivity extends BaseFragment {
             layout.addView(image, new android.widget.LinearLayout.LayoutParams(-1, AndroidUtilities.dp(170)));
         }
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(LocaleController.getString(R.string.ContactPhotoArchive))
-                .setView(layout).setPositiveButton(LocaleController.getString(R.string.Open), (d, w) -> AndroidUtilities.openForView(
-                        archived, archived.getName(), "image/jpeg", getParentActivity(), getResourceProvider(), false))
-                .setNeutralButton(LocaleController.getString(ContactChanges.archiveExcluded(currentAccount).contains(String.valueOf(userId))
-                                ? R.string.ContactPhotoInclude : R.string.ContactPhotoExclude),
-                        (d, w) -> ContactChanges.setArchiveExcluded(currentAccount, userId,
-                                !ContactChanges.archiveExcluded(currentAccount).contains(String.valueOf(userId))))
+                .setView(layout)
+                .setPositiveButton(LocaleController.getString(R.string.Open),
+                        (d, w) -> AndroidUtilities.runOnUIThread(() -> openArchivedPhoto(archived)))
+                .setNeutralButton(LocaleController.getString(R.string.ContactPhotoDeleteOne),
+                        (d, w) -> AndroidUtilities.runOnUIThread(() -> confirmArchiveDelete(userId, archived.getName())))
                 .setNegativeButton(LocaleController.getString(R.string.Close), null).create());
     }
 
