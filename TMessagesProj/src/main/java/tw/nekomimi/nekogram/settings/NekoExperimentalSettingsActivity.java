@@ -181,6 +181,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     // [Parva] an icon before each tab's name, tinted as its text (selected / not)
     private static final int[] TAB_ICONS = {R.drawable.msg_palette, R.drawable.msg_discussion, R.drawable.msg_secret, R.drawable.msg_language};
     private static final int TAB_STRIP_DP = 48;
+    private static final int TAB_EDGE_DP = 12;
+    private static final int TAB_LABEL_PADDING_DP = 20;
+    private static final int TAB_CONTENT_GAP_DP = 12;
     private static int currentTab; // kept while the app runs
     private ScrollSlidingTextTabStrip tabStrip;
 
@@ -343,12 +346,19 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         tabStrip = new ScrollSlidingTextTabStrip(context);
         tabStrip.setColors(Theme.key_profile_tabSelectedLine, Theme.key_profile_tabSelectedText, Theme.key_profile_tabText, Theme.key_profile_tabSelector);
         tabStrip.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        final int tabEdge = AndroidUtilities.dp(TAB_EDGE_DP);
+        final int labelPadding = AndroidUtilities.dp(TAB_LABEL_PADDING_DP);
+        tabStrip.setPadding(tabEdge, 0, tabEdge, 0);
+        tabStrip.setClipToPadding(true);
+        final ViewGroup tabs = tabStrip.getTabsContainer();
+        tabs.setPadding(0, 0, 0, 0);
         for (int t = 0; t < TAB_NAMES.length; t++) {
             tabStrip.addTextTab(t, tabTitle(t));
+            final View tab = tabs.getChildAt(t);
+            tab.setPadding(labelPadding, 0, labelPadding, 0);
+            tab.setMinimumWidth(AndroidUtilities.dp(72));
         }
         tabStrip.finishAddingTabs();
-        // room at both ends of the strip, so the first and last tabs don't sit on the screen's edges
-        tabStrip.getTabsContainer().setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
         tabStrip.setInitialTabId(currentTab);
         tabStrip.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate() {
             @Override
@@ -365,11 +375,18 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         final View tabDivider = new View(context);
         tabDivider.setBackgroundColor(Theme.getColor(Theme.key_divider));
         ((FrameLayout) fragmentView).addView(tabDivider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1f / AndroidUtilities.density, Gravity.TOP | Gravity.LEFT, 0, TAB_STRIP_DP, 0, 0));
-        // The list's top margin is BlurredRecyclerView's (it pulls the list up under the action bar for the blur and
-        // sets the margin itself on attach), so the room for the tabs is padding: the first section starts under them,
-        // with a gap, and rows scroll away behind the (opaque) strip.
-        listView.setClipToPadding(false);
-        listView.setPadding(0, AndroidUtilities.dp(TAB_STRIP_DP + 8), 0, AndroidUtilities.dp(16));
+        // BlurredRecyclerView adjusts its own top margin for blur. Keep the tab gap on
+        // a separate parent so neither blur nor scrolling can move rows into the tab strip.
+        final FrameLayout root = (FrameLayout) fragmentView;
+        final FrameLayout contentViewport = new FrameLayout(context);
+        contentViewport.setClipChildren(true);
+        root.removeView(listView);
+        root.addView(contentViewport, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
+                LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT,
+                0, TAB_STRIP_DP + TAB_CONTENT_GAP_DP, 0, 0));
+        contentViewport.addView(listView, LayoutHelper.createFrameMatchParent());
+        listView.setClipToPadding(true);
+        listView.setPadding(0, 0, 0, AndroidUtilities.dp(16));
         final GestureDetector swipe = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
