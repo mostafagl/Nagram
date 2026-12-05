@@ -374,7 +374,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash bin/scripts/uitest/run.sh apk
       - name: Publish screenshots
-        if: always() && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost'
+        if: always() && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost' && (github.head_ref || github.ref_name) != 'sync/telegram-13.4.4-preview'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash bin/scripts/uitest/publish.sh
@@ -384,7 +384,7 @@ jobs:
           name: ui-test
           path: uitest-out
   release:
-    name: Publish latest build to Releases
+    name: Publish validated prerelease
     runs-on: ubuntu-latest
     needs:
       - build
@@ -422,7 +422,7 @@ jobs:
             mkdir out
             cp apk/*arm64-v8a*.apk out/Parvagram-Diag-arm64-v8a.apk
             cp apk/*armeabi-v7a*.apk out/Parvagram-Diag-armeabi-v7a.apk
-            gh release create "$TAG" -R "$REPO" --prerelease --target "$SHA" \
+            gh release create "$TAG" -R "$REPO" --prerelease --latest=false --target "$SHA" \
               --title "Parvagram Diagnostics (separate app)" \
               --notes "Separate diagnostic app (com.mostafagl.parvagram.diag). Installs next to Parvagram and does not touch it. Settings > Parvagram > Diagnostics." \
               out/Parvagram-Diag-arm64-v8a.apk out/Parvagram-Diag-armeabi-v7a.apk
@@ -465,14 +465,7 @@ jobs:
           را بردارید و ذخیره کنید. پرواگرام هر چند ساعت گیت‌هاب را بررسی می‌کند و بالای فهرست چت‌ها
           «نسخهٔ جدید» را نشان می‌دهد؛ با زدن آن به‌روزرسانی داخل خود برنامه دریافت و نصب می‌شود.
           NOTES
-          gh release create "$TAG" -R "$REPO" --prerelease --target "$SHA" \
+          gh release create "$TAG" -R "$REPO" --prerelease --latest=false --target "$SHA" \
             --title "Parvagram $VERSION · $DATE" --notes-file notes.md \
             out/Parvagram-arm64-v8a.apk out/Parvagram-armeabi-v7a.apk
-          # The old fixed "parvagram-latest" pre-release is replaced by per-build releases.
-          gh release delete parvagram-latest -R "$REPO" --cleanup-tag -y || true
-          # Keep the 5 newest build pre-releases; published releases are never touched.
-          gh release list -R "$REPO" --limit 100 --json tagName,isPrerelease,createdAt \
-            --jq '[.[] | select(.isPrerelease and (.tagName | startswith("build-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
-          while read -r old; do
-            gh release delete "$old" -R "$REPO" --cleanup-tag -y || true
-          done
+          # This branch publishes only its validated prerelease; leave existing tags and releases untouched.
