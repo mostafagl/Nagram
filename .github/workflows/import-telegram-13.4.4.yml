@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           submodules: false
       - name: Reproduce exact source tree without running candidate code
         shell: bash
@@ -22,9 +22,9 @@ jobs:
           BASE=aa0df9f7b794093455dada34e548200d05c0d1a7
           TARGET=7606ec2c479e52973bb7f6bee76ce30dfa925370
           PROVISIONAL=89fd1eeabc86d9ef9cee5d0752e94fbcd5cb5a18
-          EXPECTED=ba9430f97f20b83e47f954b0efbf604674e685ad
+          EXPECTED=4ccb7a0a7d643d323fc062421571df8a7c6a0825
           BRANCH=refs/heads/sync/telegram-13.4.4-preview
-          test "$(git rev-parse HEAD^)" = "$BASE"
+          test "$(git rev-parse HEAD~2)" = "$BASE"
           if git ls-remote --exit-code origin "$BRANCH" >/dev/null; then
             echo "Target branch already exists; refusing to overwrite it" >&2
             exit 1
@@ -36,7 +36,7 @@ jobs:
           test "$result" = 1
           test "$(head -n1 "$RUNNER_TEMP/mergeresult")" = "$PROVISIONAL"
           base64 -d .github/import-telegram-13.4.4.overlay.b64 >"$RUNNER_TEMP/overlay.gz"
-          echo "9bbc34ca826f02562b2824edb7f1da161b7ecff8f124cd89c047973505881471  $RUNNER_TEMP/overlay.gz" | sha256sum -c
+          echo "f8c1f5b327553218d9b3f513b0e473d9ead8dbfc789d847a8f9f925473499a9e  $RUNNER_TEMP/overlay.gz" | sha256sum -c
           gzip -dc "$RUNNER_TEMP/overlay.gz" >"$RUNNER_TEMP/overlay.patch"
           export GIT_INDEX_FILE="$RUNNER_TEMP/isolated-index"
           git read-tree "$PROVISIONAL"
