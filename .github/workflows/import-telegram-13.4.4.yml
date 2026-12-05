@@ -1,0 +1,50 @@
+name: Import audited Telegram 13.4.4 tree
+on:
+  push:
+    branches: [automation/import-telegram-13.4.4]
+    paths: ['.github/workflows/import-telegram-13.4.4.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'mostafagl/Nagram'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          submodules: false
+      - name: Reproduce exact source tree without running candidate code
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=aa0df9f7b794093455dada34e548200d05c0d1a7
+          TARGET=7606ec2c479e52973bb7f6bee76ce30dfa925370
+          PROVISIONAL=89fd1eeabc86d9ef9cee5d0752e94fbcd5cb5a18
+          EXPECTED=ba9430f97f20b83e47f954b0efbf604674e685ad
+          BRANCH=refs/heads/sync/telegram-13.4.4-preview
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          if git ls-remote --exit-code origin "$BRANCH" >/dev/null; then
+            echo "Target branch already exists; refusing to overwrite it" >&2
+            exit 1
+          fi
+          git fetch --no-tags --depth=12 https://github.com/TelegramMessenger/Telegram-Android.git "$TARGET"
+          test "$(git rev-parse FETCH_HEAD)" = "$TARGET"
+          result=0
+          git merge-tree --write-tree --merge-base=5fc363df aa0df9f7 7606ec2 >"$RUNNER_TEMP/mergeresult" || result=$?
+          test "$result" = 1
+          test "$(head -n1 "$RUNNER_TEMP/mergeresult")" = "$PROVISIONAL"
+          base64 -d .github/import-telegram-13.4.4.overlay.b64 >"$RUNNER_TEMP/overlay.gz"
+          echo "9bbc34ca826f02562b2824edb7f1da161b7ecff8f124cd89c047973505881471  $RUNNER_TEMP/overlay.gz" | sha256sum -c
+          gzip -dc "$RUNNER_TEMP/overlay.gz" >"$RUNNER_TEMP/overlay.patch"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/isolated-index"
+          git read-tree "$PROVISIONAL"
+          git apply --cached --binary "$RUNNER_TEMP/overlay.patch"
+          TREE=$(git write-tree)
+          test "$TREE" = "$EXPECTED"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit-tree "$TREE" -p "$BASE" -m 'Sync Parvagram preview with official Telegram 13.4.4' >"$RUNNER_TEMP/candidate"
+          COMMIT=$(cat "$RUNNER_TEMP/candidate")
+          git push --force-with-lease="$BRANCH:" origin "$COMMIT:$BRANCH"
+          echo "Verified source tree $TREE as $COMMIT"
