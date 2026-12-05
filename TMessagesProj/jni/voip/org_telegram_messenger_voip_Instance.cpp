@@ -704,7 +704,10 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeGrou
         descriptor.createAudioDeviceModule = std::move(factory);
         // Opus DRED: a screen share's instance takes none (it records the app audio, as on iOS)
         descriptor.opusDnnWeights = loadOpusDnnWeights(env, opusDnnWeightsPath);
-        descriptor.dredFixedPacketLossPercent = dredFixedPacketLossPercent;
+        // A non-default custom bitrate takes precedence in the custom engine only.
+        // Leave DRED receive enabled and preserve the official reference-engine behavior.
+        descriptor.dredFixedPacketLossPercent =
+            (!referenceEngine && customBitrate > 40) ? 0 : dredFixedPacketLossPercent;
         descriptor.dredReceiveEnabled = dredReceiveEnabled;
     }
     if (!screencast) {
