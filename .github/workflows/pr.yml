@@ -58,9 +58,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Fetch Status
-        run: |
-          sed -i 's/\/\///g' settings.gradle
       - name: Native Cache
         id: cache
         uses: actions/cache@v6
@@ -109,9 +106,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Fetch Status
-        run: |
-          sed -i 's/\/\///g' settings.gradle
       - name: Native Cache (armeabi-v7a)
         uses: actions/cache@v6
         with:
