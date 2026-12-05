@@ -81,6 +81,7 @@ import org.telegram.ui.Components.SlideChooseView;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Collections;
 import java.util.List;
 
@@ -999,9 +1000,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     }
 
     /**
-     * Tests every config, tests the ones that failed a second time, and offers to delete the
-     * ones that failed twice. Refuses when nothing answers at all, since that points at the
-     * network rather than at the configs.
+     * Offers deletion only after two valid failures on the same settings. Inconclusive
+     * results never count as failures; without a successful control, keep everything.
      */
     private void deleteWithoutPing() {
         if (proxyList.isEmpty() || getParentActivity() == null) return;
@@ -1012,6 +1012,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         showTestProgress();
         final AlertDialog progressOwner = testProgressDialog;
         final List<SharedConfig.ProxyInfo> scope = new ArrayList<>(proxyList);
+        final IdentityHashMap<SharedConfig.ProxyInfo, ProxySettings> originalSettings = new IdentityHashMap<>();
+        for (SharedConfig.ProxyInfo info : scope) originalSettings.put(info, info.settings);
         org.telegram.messenger.ProxyRotationController.ManualCheckListener first = new org.telegram.messenger.ProxyRotationController.ManualCheckListener() {
             @Override public void onProgress(int done, int total) {
                 if (testProgressDialog == progressOwner) progressOwner.setMessage(getString(R.string.ProxyDeleteFirstPass) + " " + done + "/" + total);
@@ -1019,41 +1021,66 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             @Override public void onComplete(List<SharedConfig.ProxyInfo> measured, int unavailable) {
                 if (getParentActivity() == null || testProgressDialog != progressOwner) return;
                 final List<SharedConfig.ProxyInfo> failed = new ArrayList<>();
-                for (SharedConfig.ProxyInfo info : measured) if (!hasPing(info)) failed.add(info);
-                if (unavailable > 0) {
-                    dismissTestProgress();
-                    showAlert(getString(R.string.ProxyDeleteNoPing), getString(R.string.ProxyDirectUnavailable));
-                    return; // Never interpret an unavailable direct route as a dead server.
+                final List<SharedConfig.ProxyInfo> firstResponded = new ArrayList<>();
+                for (SharedConfig.ProxyInfo info : measured) {
+                    if (!isSameProxy(info, originalSettings)) continue;
+                    if (hasPing(info)) firstResponded.add(info);
+                    else failed.add(info);
                 }
+                final int firstSkipped = scope.size() - firstResponded.size() - failed.size();
                 if (failed.isEmpty()) {
                     dismissTestProgress();
-                    showAlert(getString(R.string.ProxyDeleteNoPing), getString(R.string.ProxyAllResponded));
+                    showProxyCleanupResult(0, firstSkipped, !firstResponded.isEmpty());
                     return;
                 }
-                org.telegram.messenger.ProxyRotationController.checkManually(failed, new org.telegram.messenger.ProxyRotationController.ManualCheckListener() {
+                boolean started = org.telegram.messenger.ProxyRotationController.checkManually(failed, new org.telegram.messenger.ProxyRotationController.ManualCheckListener() {
                     @Override public void onProgress(int done, int total) {
                         if (testProgressDialog == progressOwner) progressOwner.setMessage(getString(R.string.ProxyDeleteSecondPass) + " " + done + "/" + total);
                     }
                     @Override public void onComplete(List<SharedConfig.ProxyInfo> retested, int unavailableAgain) {
                         if (getParentActivity() == null || testProgressDialog != progressOwner) return;
                         dismissTestProgress();
-                        if (unavailableAgain > 0) {
-                            showAlert(getString(R.string.ProxyDeleteNoPing), getString(R.string.ProxyDirectUnavailable));
-                            return;
-                        }
                         final List<SharedConfig.ProxyInfo> dead = new ArrayList<>();
-                        for (SharedConfig.ProxyInfo info : retested) if (!hasPing(info)) dead.add(info);
-                        if (dead.isEmpty()) showAlert(getString(R.string.ProxyDeleteNoPing), getString(R.string.ProxyAllResponded));
-                        else if (dead.size() == scope.size()) showAlert(getString(R.string.ProxyDeleteNoPing), getString(R.string.ProxyNothingResponded));
-                        else confirmDelete(dead);
+                        int verified = 0;
+                        boolean anyResponded = false;
+                        for (SharedConfig.ProxyInfo info : firstResponded) {
+                            if (isSameProxy(info, originalSettings)) anyResponded = true;
+                        }
+                        for (SharedConfig.ProxyInfo info : retested) {
+                            if (!isSameProxy(info, originalSettings)) continue;
+                            verified++;
+                            if (hasPing(info)) anyResponded = true;
+                            else dead.add(info);
+                        }
+                        final int skipped = firstSkipped + failed.size() - verified;
+                        if (!anyResponded || dead.isEmpty()) showProxyCleanupResult(dead.size(), skipped, anyResponded);
+                        else confirmDelete(dead, originalSettings, skipped);
                     }
                 });
+                if (!started) {
+                    dismissTestProgress();
+                    tw.nekomimi.nekogram.utils.AlertUtil.showToast(getString(R.string.ProxyCheckBusy));
+                }
             }
         };
         if (!org.telegram.messenger.ProxyRotationController.checkManually(scope, first)) {
             dismissTestProgress();
             tw.nekomimi.nekogram.utils.AlertUtil.showToast(getString(R.string.ProxyCheckBusy));
         }
+    }
+
+    private static boolean isSameProxy(SharedConfig.ProxyInfo info, IdentityHashMap<SharedConfig.ProxyInfo, ProxySettings> originalSettings) {
+        return info.settings == originalSettings.get(info) && SharedConfig.proxyList.contains(info);
+    }
+
+    private void showProxyCleanupResult(int failedTwice, int skipped, boolean anyResponded) {
+        String message;
+        if (!anyResponded && failedTwice > 0) message = getString(R.string.ProxyNothingResponded);
+        else if (skipped > 0) message = getString(R.string.ParvaProxyCleanupNothingConfirmed);
+        else if (!anyResponded) message = getString(R.string.ProxyNothingResponded);
+        else message = getString(R.string.ProxyAllResponded);
+        if (skipped > 0) message += "\n\n" + LocaleController.formatString(R.string.ParvaProxyCleanupSkipped, skipped);
+        showAlert(getString(R.string.ProxyDeleteNoPing), message);
     }
 
     private void showAlert(String title, String text) {
@@ -1074,7 +1101,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         return info.settings.getAddress() + ":" + info.settings.getPort();
     }
 
-    private void confirmDelete(List<SharedConfig.ProxyInfo> failed) {
+    private void confirmDelete(List<SharedConfig.ProxyInfo> failed, IdentityHashMap<SharedConfig.ProxyInfo, ProxySettings> originalSettings, int skipped) {
         final Context context = getParentActivity();
         if (context == null) {
             return;
@@ -1090,6 +1117,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         if (failed.size() > shown) {
             message.append("\n").append(LocaleController.formatString(R.string.V2RayAndMore, failed.size() - shown));
         }
+
+        if (skipped > 0) message.append("\n\n").append(LocaleController.formatString(R.string.ParvaProxyCleanupSkipped, skipped));
 
         final org.telegram.ui.Cells.CheckBoxCell currentCell;
         final AlertDialog.Builder builder = new AlertDialog.Builder(context);
@@ -1110,7 +1139,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             final boolean deleteCurrent = currentCell != null && currentCell.isChecked();
             int deleted = 0;
             for (SharedConfig.ProxyInfo info : failed) {
-                if (info == current && !deleteCurrent) {
+                if (!isSameProxy(info, originalSettings) || hasPing(info)
+                        || (info == SharedConfig.currentProxy && !(info == current && deleteCurrent))) {
                     continue;
                 }
                 SharedConfig.deleteProxy(info);
