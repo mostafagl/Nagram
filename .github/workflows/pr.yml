@@ -405,7 +405,7 @@ jobs:
       # privacy settings) is never published, not even as a pre-release.
       - uitest
     # Only builds signed with the app's key: anything else couldn't update the installed app.
-    if: needs.build.outputs.stable_key == 'true' && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost' && (github.head_ref || github.ref_name) != 'fix/contact-photo-archive'
+    if: needs.build.outputs.stable_key == 'true' && (github.head_ref || github.ref_name) != 'fix/13.4.4-startup-migration' && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost' && (github.head_ref || github.ref_name) != 'fix/contact-photo-archive'
     permissions:
       contents: write
     steps:
