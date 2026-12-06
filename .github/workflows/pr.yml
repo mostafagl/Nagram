@@ -345,7 +345,11 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash bin/scripts/smoke_test.sh
+          script: |
+            bash bin/scripts/smoke_test.sh &&
+            if [ "${{ github.head_ref || github.ref_name }}" = "fix/13.4.4-startup-migration" ]; then
+              bash bin/scripts/upgrade_cached_account_test.sh
+            fi
   uitest:
     name: Emulator UI test
     # The private APK handoff uses the build job's launch smoke test only.
