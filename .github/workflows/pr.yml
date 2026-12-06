@@ -339,7 +339,9 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           GH_TOKEN: ${{ github.token }}
-          PARVA_UPGRADE_FIXTURE: ${{ (github.head_ref || github.ref_name) == 'fix/13.4.4-startup-migration' }}
+          # The upgrade with a signed-in account runs in its own job (upgrade) on a clean runner: here, with the
+          # build's files on disk, the extra installs and database copies took the runner down.
+          PARVA_UPGRADE_FIXTURE: false
         with:
           api-level: 34
           arch: x86_64
