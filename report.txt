@@ -1,0 +1,226 @@
+installing apk/Parvagram-v13.4.4(1264)-x86_64.apk Performing Streamed Install
+Success
+
+===== p00_test_dc_scheme =====
+peer login -> 1  , line 36, in login
+    await client.sign_in(phone, code=code)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/auth.py", line 359, in sign_in
+    result = await self(request)
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/users.py", line 30, in __call__
+    return await self._call(self._sender, request, ordered=ordered)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/users.py", line 92, in _call
+    result = await future
+             ^^^^^^^^^^^^
+telethon.errors.rpcerrorlist.PhoneCodeInvalidError: The phone code entered was invalid (caused by SignInRequest)
+peer login -> 1  , line 36, in login
+    await client.sign_in(phone, code=code)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/auth.py", line 359, in sign_in
+    result = await self(request)
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/users.py", line 30, in __call__
+    return await self._call(self._sender, request, ordered=ordered)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/users.py", line 92, in _call
+    result = await future
+             ^^^^^^^^^^^^
+telethon.errors.rpcerrorlist.PhoneCodeInvalidError: The phone code entered was invalid (caused by SignInRequest)
+peer login -> 1  , line 36, in login
+    await client.sign_in(phone, code=code)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/auth.py", line 359, in sign_in
+    result = await self(request)
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/users.py", line 30, in __call__
+    return await self._call(self._sender, request, ordered=ordered)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/telethon/client/users.py", line 92, in _call
+    result = await future
+             ^^^^^^^^^^^^
+telethon.errors.rpcerrorlist.PhoneCodeInvalidError: The phone code entered was invalid (caused by SignInRequest)
+FAIL: test DC login works with Telethon (code = DC digit x5) -- the test DC rejects the code; login, send and privacy cannot be tested in CI
+app not running after run
+W/libc    ( 3486): Access denied finding property "persist.adb.tls_server.enable"
+W/libc    ( 3486): Access denied finding property "service.adb.tls.port"
+D/nativeloader( 4080): InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+D/nativeloader( 4080): InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+D/nativeloader( 4139): InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+W/libc    ( 1490): Access denied finding property "ro.hardware.chipname"
+D/nativeloader( 4139): InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+W/libc    ( 3486): Access denied finding property "persist.adb.tls_server.enable"
+W/libc    ( 3486): Access denied finding property "service.adb.tls.port"
+D/nativeloader( 4141): InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+D/nativeloader( 4141): InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+W/libc    ( 1049): Access denied finding property "ro.vendor.aware_available"
+W/libc    ( 1049): Access denied finding property "ro.vendor.aware_available"
+W/libc    ( 1049): Access denied finding property "ro.vendor.aware_available"
+W/FileUtils(  523): 	at libcore.io.Linux.chmod(Native Method)
+W/FileUtils(  523): 	at libcore.io.ForwardingOs.chmod(ForwardingOs.java:165)
+W/FileUtils(  523): 	at libcore.io.BlockGuardOs.chmod(BlockGuardOs.java:83)
+W/libc    ( 3486): Access denied finding property "persist.adb.tls_server.enable"
+W/libc    ( 3486): Access denied finding property "service.adb.tls.port"
+W/libc    ( 1049): Access denied finding property "ro.vendor.aware_available"
+W/libc    ( 1049): Access denied finding property "ro.vendor.aware_available"
+W/libc    ( 1049): Access denied finding property "ro.vendor.aware_available"
+W/libc    ( 1049): Access denied finding property "ro.vendor.aware_available"
+W/ssioncontroller(  844): Core platform API violation: Llibcore/io/Memory;->pokeByte(JB)V from Lcom/google/protobuf/UnsafeUtil; using reflection
+W/ssioncontroller(  844): Core platform API violation: Llibcore/io/Memory;->peekByte(J)B from Lcom/google/protobuf/UnsafeUtil; using reflection
+D/nativeloader( 4397):   com_android_tethering: libandroid_net_connectivity_com_android_net_module_util_jni.so:libcronet.114.0.5735.84.so:libframework-connectivity-jni.so:libframework-connectivity-tiramisu-jni.so:libservice-connectivity.so
+D/nativeloader( 4398): InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+D/nativeloader( 4398): InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+D/nativeloader( 4395): InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+D/nativeloader( 4395): InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+D/nativeloader( 4396): InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+D/nativeloader( 4396): InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+W/libc    ( 3486): Access denied finding property "persist.adb.tls_server.enable"
+W/libc    ( 3486): Access denied finding property "service.adb.tls.port"
+W/libc    ( 3486): Access denied finding property "persist.adb.tls_server.enable"
+W/libc    ( 3486): Access denied finding property "service.adb.tls.port"
+I/SemanticLocation( 1433): 	at libcore.io.IoBridge.open(IoBridge.java:574)
+I/SemanticLocation( 1433): 	at libcore.io.Linux.open(Native Method)
+I/SemanticLocation( 1433): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+I/SemanticLocation( 1433): 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+I/SemanticLocation( 1433): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+I/SemanticLocation( 1433): 	at libcore.io.IoBridge.open(IoBridge.java:560)
+I/SemanticLocation( 1433): 	at libcore.io.IoBridge.open(IoBridge.java:574)
+I/SemanticLocation( 1433): 	at libcore.io.Linux.open(Native Method)
+I/SemanticLocation( 1433): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+I/SemanticLocation( 1433): 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+I/SemanticLocation( 1433): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+I/SemanticLocation( 1433): 	at libcore.io.IoBridge.open(IoBridge.java:560)
+I/SemanticLocation( 1433): 	at libcore.io.IoBridge.open(IoBridge.java:574)
+I/SemanticLocation( 1433): 	at libcore.io.Linux.open(Native Method)
+I/SemanticLocation( 1433): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+I/SemanticLocation( 1433): 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+I/SemanticLocation( 1433): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+I/SemanticLocation( 1433): 	at libcore.io.IoBridge.open(IoBridge.java:560)
+W/libc    ( 3486): Access denied finding property "persist.adb.tls_server.enable"
+W/libc    ( 3486): Access denied finding property "service.adb.tls.port"
+W/libc    ( 3486): Access denied finding property "persist.adb.tls_server.enable"
+W/libc    ( 3486): Access denied finding property "service.adb.tls.port"
+
+===== p01_launch =====
+[screen 01_intro.png] Parvagram | The world's fastest messaging app. It is free and secure. | Switch to night theme | Start Messaging | Web tabs 
+PASS: app launches to the intro screen -- alive=True
+
+===== p05_login =====
+phone fields: [Node('', 'Country code', [133,1040][278,1135]), Node('', 'Phone number', [323,1040][948,1135])]
+[screen 02_login_phone.png] Your phone number | Please confirm your country code and enter your phone number. | Country | Test Number | + | 999 | 66 2 0075 | Test Backend | Test Backend | %1$d items | Done | Web tabs 
+[screen 03_login_code.png] Parvagram | Invalid code, please try again. | OK
+code screen did not open
+phone fields: [Node('', 'Country code', [133,1040][278,1135]), Node('', 'Phone number', [323,1040][948,1135])]
+[screen 04_login_phone.png] Your phone number | Please confirm your country code and enter your phone number. | Country | Test Number | + | 999 | 66 2 1099 | Test Backend | Test Backend | %1$d items | Done | Web tabs 
+[screen 05_login_code.png] Parvagram | Invalid code, please try again. | OK
+code screen did not open
+phone fields: [Node('', 'Country code', [133,1040][278,1135]), Node('', 'Phone number', [323,1040][948,1135])]
+[screen 06_login_phone.png] Your phone number | Please confirm your country code and enter your phone number. | Country | Test Number | + | 999 | 66 2 0706 | Test Backend | Test Backend | %1$d items | Done | Web tabs 
+[screen 07_login_code.png] Parvagram | Invalid code, please try again. | OK
+code screen did not open
+FAIL [critical]: log in on the test DC -- COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result
+
+===== p06_peer_messages =====
+FAIL: peer messages -- not logged in
+
+===== p06b_app_sends_message =====
+FAIL [critical]: app sends a text message -- COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result
+
+===== p06c_privacy_settings =====
+FAIL [critical]: privacy settings open -- COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result
+
+===== p07_chat_history =====
+FAIL: chat history -- no peer
+
+===== p07b_scheduled_first_entry =====
+FAIL: scheduled message on first entry -- no peer
+
+===== p08_chat_preview =====
+FAIL: chat preview -- no peer
+
+===== p09_background =====
+PASS: connection notification is shown
+PASS: process alive 60 s after leaving the app
+
+===== p02_vless_link =====
+[screen 08_v2ray_sheet.png] V2Ray server | 🇩🇪SV1 | Name | 🇩🇪SV1 | Protocol | VLESS | Server | www.speedtest.net | Port | 2053 | Transport | WebSocket | Security | TLS | SNI | noone.bingnet.online | Status | Check Status | Connect | Copy link | Save only
+PASS: vless link opens the V2Ray sheet
+PASS: sheet shows the parsed config -- V2Ray server 🇩🇪SV1 Name 🇩🇪SV1 Protocol VLESS Server www.speedtest.net Port 2053 Transport WebSocket Security TLS SNI noone.bingnet.online Status Check Status Connect Copy link Save only
+[screen 09_v2ray_ping.png] V2Ray server | 🇩🇪SV1 | Name | 🇩🇪SV1 | Protocol | VLESS | Server | www.speedtest.net | Port | 2053 | Transport | WebSocket | Security | TLS | SNI | noone.bingnet.online | Status | No response | Connect | Copy link | Save only
+PASS: ping test through V2Ray finishes -- No response
+[screen 10_v2ray_connect.png] V2Ray server | 🇩🇪SV1 | Name | 🇩🇪SV1 | Protocol | VLESS | Server | www.speedtest.net | Port | 2053 | Transport | WebSocket | Security | TLS | SNI | noone.bingnet.online | Status | Couldn't reach Telegram through this server. Try again or pick another config. | Try again | Copy link | Disconnect
+FAIL: connect to Telegram through the VLESS server -- Couldn't reach Telegram through this server. Try again or pick another config.
+v2ray log:
+  W/v2ray-delay-tes( 8594): type=1400 audit(0.0:331): avc:  denied  { read } for  name="somaxconn" dev="proc" ino=111592 scontext=u:r:untrusted_app:s0:c192,c256,c512,c768 tcontext=u:object_r:proc_net:s0 tclass=file permissive=0 app=com.mostafagl.parvagram
+  I/GoLog   ( 8594): [Warning] core: Xray 26.10.21 started
+  I/GoLog   ( 8594): [Warning] core: Xray 26.10.21 started
+
+===== p06d_send_through_v2ray =====
+FAIL: app sends a message through V2Ray -- no peer or V2Ray not connected
+
+===== p03_proxy_list =====
+menu not open, screen: ['Enter code', 'We’ve sent an SMS with an activation code to your phone +999\xa066\xa02\xa00706.', 'Call me to dictate the code', 'Go back', '%1$d items', 'Web tabs ']
+FAIL: p03_proxy_list -- exception: not found on screen: ^Proxy$
+Traceback (most recent call last):
+  File "/home/runner/work/Nagram/Nagram/bin/scripts/uitest/run_tests.py", line 29, in run
+    fn()
+  File "/home/runner/work/Nagram/Nagram/bin/scripts/uitest/run_tests.py", line 161, in p03_proxy_list
+    tap(r"^Proxy$")
+  File "/home/runner/work/Nagram/Nagram/bin/scripts/uitest/ui.py", line 114, in tap
+    raise RuntimeError("not found on screen: " + node_or_pattern)
+RuntimeError: not found on screen: ^Proxy$
+
+[screen 11_p03_proxy_list_error.png] Enter code | We’ve sent an SMS with an activation code to your phone +999 66 2 0706. | Call me to dictate the code | Go back | %1$d items | Web tabs 
+
+===== p13_proxy_ping_all =====
+
+===== p04_subscription =====
+FAIL: p04_subscription -- exception: not found on screen: V2Ray subscriptions
+Traceback (most recent call last):
+  File "/home/runner/work/Nagram/Nagram/bin/scripts/uitest/run_tests.py", line 29, in run
+    fn()
+  File "/home/runner/work/Nagram/Nagram/bin/scripts/uitest/run_tests.py", line 200, in p04_subscription
+    tap(r"V2Ray subscriptions")
+  File "/home/runner/work/Nagram/Nagram/bin/scripts/uitest/ui.py", line 114, in tap
+    raise RuntimeError("not found on screen: " + node_or_pattern)
+RuntimeError: not found on screen: V2Ray subscriptions
+
+[screen 12_p04_subscription_error.png] Enter code | We’ve sent an SMS with an activation code to your phone +999 66 2 0706. | Call me to dictate the code | Go back | %1$d items | Web tabs 
+
+===== p10_persian_nconfig =====
+FAIL: Persian N-Config -- not logged in
+
+===== p10b_advanced_tabs_layout =====
+FAIL: advanced tabs layout -- not logged in
+
+===== p11_font_and_bubbles =====
+FAIL: font -- not logged in
+
+===== p12_v2ray_sheet_fa =====
+[screen 13_v2ray_sheet_fa.png] V2Ray server | 🇩🇪SV1 | Name | 🇩🇪SV1 | Protocol | VLESS | Server | www.speedtest.net | Port | 2053 | Transport | WebSocket | Security | TLS | SNI | noone.bingnet.online | Status | No response | Connect | Copy link | Save only
+W/ParvaRpc( 4601): TL_auth_signIn 400 PHONE_CODE_INVALID
+W/ParvaRpc( 7597): TL_auth_signIn 400 PHONE_CODE_INVALID
+W/ParvaRpc( 8594): TL_auth_signIn 400 PHONE_CODE_INVALID
+
+===== SUMMARY =====
+FAIL test DC login works with Telethon (code = DC digit x5) -- the test DC rejects the code; login, send and privacy cannot be tested in CI
+PASS app launches to the intro screen -- alive=True
+FAIL log in on the test DC -- COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result
+FAIL peer messages -- not logged in
+FAIL app sends a text message -- COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result
+FAIL privacy settings open -- COULD NOT BE TESTED: the test DC refuses its documented login code to every client (Telethon too), not an app result
+FAIL chat history -- no peer
+FAIL scheduled message on first entry -- no peer
+FAIL chat preview -- no peer
+PASS connection notification is shown
+PASS process alive 60 s after leaving the app
+PASS vless link opens the V2Ray sheet
+PASS sheet shows the parsed config -- V2Ray server 🇩🇪SV1 Name 🇩🇪SV1 Protocol VLESS Server www.speedtest.net Port 2053 Transport WebSocket Security TLS SNI noone.bingnet.online Status Check Status Connect Copy link Save only
+PASS ping test through V2Ray finishes -- No response
+FAIL connect to Telegram through the VLESS server -- Couldn't reach Telegram through this server. Try again or pick another config.
+FAIL app sends a message through V2Ray -- no peer or V2Ray not connected
+FAIL p03_proxy_list -- exception: not found on screen: ^Proxy$
+FAIL p04_subscription -- exception: not found on screen: V2Ray subscriptions
+FAIL Persian N-Config -- not logged in
+FAIL advanced tabs layout -- not logged in
+FAIL font -- not logged in
+CRITICAL FAILURES: log in on the test DC; app sends a text message; privacy settings open
+ONLY UNTESTABLE: login/send/privacy need a device test before a stable release
