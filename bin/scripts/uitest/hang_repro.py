@@ -1,0 +1,440 @@
+"""In-place upgrade of a signed-in installation, as users update, without a Telegram login.
+
+The first APK of the chain is installed clean and started online at its intro, so the network layer makes its own
+permanent authorization key and saves it in tgnet.dat (as for any installation; no account is involved). The network
+is then cut, and an account is put into the app's own storage: the user in userconfing.xml, the cached users and
+400k message rows in cache4.db. tgnet.dat is kept, so the network layer loads the saved key and keeps the account
+(ConnectionsManager::loadConfig logs out a saved user only when the home datacenter has no key). The installation is
+then started once to confirm it shows the chat list. Each next APK is installed over it with `adb install -r` (no
+uninstall, no data cleared) and started twice, with a full stop in between.
+
+What a start is classified as, within its time:
+  chat_list  the chat list is drawn (search and compose controls)
+  login      the login screen: the account was dropped
+  anr        the system's "isn't responding" dialog
+  hang       the process is alive and neither screen came (the logo stays)
+  dead       no process
+On anr or hang the main thread, the storage and network threads, and the log are printed.
+
+The server cannot be asked here (the account has no authorization on any server), so what is tested is the upgrade
+of a signed-in installation's own files and the app's start on them, not a session with the server.
+
+Variants (the saved state the upgrade starts from):
+  plain         offline
+  socks         offline, an enabled SOCKS5 proxy that does not answer
+  v2ray         offline, an enabled V2Ray (VLESS) proxy
+  v2ray_online  online, an enabled V2Ray (VLESS) proxy
+  engine        offline, the server's android_mtproto_engine switch saved as on
+  online        online, no proxy (the server is reached, and drops the account it does not know: login is expected)
+
+Usage: hang_repro.py <variant> <expect> <apk> <apk> [<apk> ...]
+  expect: "chat_list" to require it on both starts of the last APK (exit 1 otherwise), "report" to only report.
+"""
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(__file__))
+from ui import PKG, OUT, adb, log, shell  # noqa: E402
+from run_tests import VLESS  # noqa: E402
+
+APP_DIR = "/data/user/0/%s" % PKG
+DB = APP_DIR + "/files/cache4.db"
+PREFS = APP_DIR + "/shared_prefs"
+SELF_ID = 900000001
+PEER_ID = 900000002
+BULK_UID = 900000099
+BULK_ROWS = 400000
+LOGIN = re.compile(r"^(Start Messaging|Your phone number|Phone number|Your Phone)$", re.I)
+CHAT_LIST = re.compile(r"^(Search Chats|Search|New Message)$", re.I)
+ANR = re.compile(r"Parvagram isn.t responding", re.I)
+OTHER_ANR = re.compile(r"isn.t responding", re.I)
+
+
+def screen():
+    """Labels on screen as (label, package). The dump times out rather than waits while the app's UI thread is busy."""
+    shell("rm -f /sdcard/hr.xml; timeout 20 uiautomator dump /sdcard/hr.xml >/dev/null 2>&1", timeout=40)
+    xml = shell("cat /sdcard/hr.xml 2>/dev/null")
+    if "<hierarchy" not in xml:
+        return None
+    try:
+        root = ET.fromstring(xml[xml.index("<hierarchy"):xml.rindex("</hierarchy>") + len("</hierarchy>")])
+    except Exception:  # noqa
+        return None
+    out = []
+    for e in root.iter("node"):
+        label = (e.get("text") or e.get("content-desc") or "").strip()
+        if label:
+            out.append((label, e.get("package") or ""))
+    return out
+
+
+def pid():
+    return shell("pidof %s" % PKG).strip()
+
+
+def app_uid():
+    return shell("stat -c %%u %s 2>/dev/null" % APP_DIR).strip()
+
+
+FIREWALLS = ("iptables", "ip6tables")
+
+
+def app_rules(tool):
+    return [r for r in shell("%s -S OUTPUT 2>/dev/null" % tool).splitlines() if "--uid-owner" in r and "REJECT" in r]
+
+
+def network(on):
+    """Online or offline for the app alone: offline, its own traffic (IPv4 and IPv6) is rejected.
+
+    The emulator's network is left on. Turning its radios off and on again did not bring it back reliably: the next
+    installation's first start then made no key, and the seeded account was signed out (loadConfig: no key for the
+    current datacenter)."""
+    for tool in FIREWALLS:
+        for rule in app_rules(tool):
+            shell("%s %s" % (tool, rule.replace("-A OUTPUT", "-D OUTPUT", 1)))
+    if on:
+        if any(app_rules(tool) for tool in FIREWALLS):
+            raise SystemExit("network: the app's traffic is still rejected")
+        return
+    uid = app_uid()
+    if not uid.isdigit():
+        raise SystemExit("network: the app is not installed, so its traffic cannot be rejected")
+    for tool in FIREWALLS:
+        shell("%s -A OUTPUT -m owner --uid-owner %s -j REJECT" % (tool, uid))
+    if not all(app_rules(tool) for tool in FIREWALLS):
+        raise SystemExit("network: could not reject the app's traffic (uid %s)" % uid)
+
+
+def start():
+    shell("am force-stop %s" % PKG)
+    shell("logcat -c; logcat -b crash -c")
+    shell("am start -n %s/org.telegram.ui.LaunchActivity >/dev/null" % PKG)
+
+
+def crashes():
+    """The crash log since the start: the exception, its causes and their stacks (the app's code is obfuscated, but
+    the exception types and messages, and the framework frames, are not)."""
+    out = shell("logcat -d -b crash")
+    return [l for l in out.splitlines() if l.strip() and "uiautomator" not in l][:150]
+
+
+def stacks(tag):
+    p = pid()
+    log("--- %s: app pid %s" % (tag, p or "none"))
+    if p:
+        shell("rm -f /data/anr/*")
+        shell("kill -3 %s" % p)
+        time.sleep(8)
+        for name in [n for n in shell("ls /data/anr").split() if n]:
+            trace = shell("cat /data/anr/%s" % name, timeout=60)
+            if ("pid %s " % p) not in trace:
+                continue
+            with open(os.path.join(OUT, "stacks_%s.txt" % tag), "w") as f:
+                f.write(trace)
+            for block in trace.split("\n\n"):
+                head = block.split("\n", 1)[0]
+                if (head.startswith('"main"') or re.search(r'"[^"]*(Storage|DispatchQueue|tgnet|Engine|V2Ray|stage|global|'
+                                                             r'Network|Connections)[^"]*"', head, re.I)
+                        or "MessagesStorage" in block or "V2RayTransport" in block or "ConnectionsManager" in block):
+                    log(block[:5000])
+    for line in crashes():
+        log("crash:", line)
+    lines = [l for l in shell("logcat -d -v brief", timeout=60).splitlines()
+             if re.search(r"nagram|tmessages|parvagram|GoLog|V2Ray|Xray|tgnet|AndroidRuntime|ActivityManager: (ANR|Process)", l, re.I)
+             and "uiautomator" not in l and not re.search(r"AndroidRuntime\(\s*\d+\): (>>>>>>|Using default|Leaving lock|Calling main|Shutting down)", l)]
+    log("\n".join(lines[-150:]))
+
+
+def observe(tag, seconds):
+    """Waits for the first screen of a start and classifies it (see the module doc)."""
+    end = time.time() + seconds
+    last = []
+    while time.time() < end:
+        labels = screen()
+        if labels is not None:
+            last = labels
+            own = [l for l, p in labels if p == PKG]
+            if any(ANR.search(l) for l, _ in labels):
+                result = "anr"
+                break
+            if any(OTHER_ANR.search(l) for l, _ in labels):
+                # Another app's dialog (the emulator's launcher at boot): let it wait, it is not the app's state.
+                from ui import find, tap_xy
+                n = find(r"^Wait$")
+                if n:
+                    tap_xy(n.cx, n.cy)
+                continue
+            if any(LOGIN.match(l) for l in own):
+                result = "login"
+                break
+            if any(CHAT_LIST.match(l) for l in own):
+                result = "chat_list"
+                break
+        if not pid():
+            time.sleep(3)
+            if not pid():
+                result = "dead"
+                break
+        time.sleep(3)
+    else:
+        result = "hang" if pid() else "dead"
+    took = seconds - max(0, int(end - time.time()))
+    log("OUTCOME %s: %s after %ds; on screen: %s" % (tag, result, took, [l for l, _ in last][:20]))
+    try:
+        data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+        with open(os.path.join(OUT, "%s.png" % tag), "wb") as f:
+            f.write(data)
+    except Exception:  # noqa
+        pass
+    found = crashes()
+    if found:
+        log("%s: %d crash log lines (printed below)" % (tag, len(found)))
+    if result in ("anr", "hang", "dead") or found:
+        stacks(tag)
+    return result
+
+
+def install(apk, clean):
+    if clean:
+        adb("uninstall", PKG)
+    out = adb("install", "-r", "-g", apk, timeout=600).strip()
+    log("install", os.path.basename(os.path.dirname(apk)) + "/" + os.path.basename(apk), "->", out[-120:])
+    if "Success" not in out:
+        raise SystemExit("install failed: " + out[-300:])
+
+
+def tl_user(uid, flags, name):
+    import struct
+    tl = bytes([len(name)]) + name
+    tl += b"\x00" * (-len(tl) % 4)
+    return struct.pack("<IIIQ", 0xB1B8CC83, flags, 0, uid) + tl
+
+
+def edit_prefs(name, values):
+    """Sets values in one of the app's shared preference files (app stopped)."""
+    tmp = tempfile.mkdtemp()
+    local = os.path.join(tmp, name)
+    adb("pull", "%s/%s" % (PREFS, name), local)
+    if os.path.exists(local) and os.path.getsize(local) > 0:
+        root = ET.parse(local).getroot()
+    else:
+        root = ET.Element("map")
+    for key, value in values.items():
+        for e in list(root):
+            if e.get("name") == key:
+                root.remove(e)
+        if isinstance(value, bool):
+            ET.SubElement(root, "boolean", name=key, value="true" if value else "false")
+        elif isinstance(value, int):
+            ET.SubElement(root, "int", name=key, value=str(value))
+        else:
+            e = ET.SubElement(root, "string", name=key)
+            e.text = value
+    ET.ElementTree(root).write(local, encoding="utf-8", xml_declaration=True)
+    owner = shell("stat -c %%u:%%g %s" % APP_DIR).strip()
+    shell("mkdir -p %s; chown %s %s; chmod 771 %s" % (PREFS, owner, PREFS, PREFS))
+    adb("push", local, "%s/%s" % (PREFS, name))
+    shell("chown %s %s/%s; chmod 660 %s/%s; restorecon -R %s" % (owner, PREFS, name, PREFS, name, PREFS))
+
+
+def seed_account():
+    """The signed-in user as the app saves it (the same fixture user as upgrade_cached_account_test.sh)."""
+    import base64
+    edit_prefs("userconfing.xml", {
+        "user": base64.b64encode(tl_user(SELF_ID, (1 << 10) | (1 << 1), b"Offline Upgrade Fixture")).decode(),
+        "selectedAccount": 0,
+        "active_accounts": "0",
+        "activeAccountsLoaded": True,
+    })
+    edit_prefs("mainconfig.xml", {"active_accounts": "0"})
+
+
+def seed_database():
+    """Cached users, a sentinel and bulk message rows in the database of the stopped app."""
+    shell("am force-stop %s" % PKG)
+    tmp = tempfile.mkdtemp()
+    local = os.path.join(tmp, "cache4.db")
+    adb("pull", DB, local)
+    for side in ("-wal", "-shm"):
+        adb("pull", DB + side, local + side)
+    with sqlite3.connect(local) as db:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        db.execute("CREATE TABLE IF NOT EXISTS parva_upgrade_test_sentinel (proof TEXT NOT NULL)")
+        db.execute("INSERT INTO parva_upgrade_test_sentinel VALUES ('cached data survived')")
+        db.execute("INSERT OR REPLACE INTO users(uid, name, status, data) VALUES (?, ?, 0, ?)",
+                   (SELF_ID, "offline upgrade fixture", tl_user(SELF_ID, (1 << 10) | (1 << 1), b"Offline Upgrade Fixture")))
+        db.execute("INSERT OR REPLACE INTO users(uid, name, status, data) VALUES (?, ?, 0, ?)",
+                   (PEER_ID, "upgrade fixture peer", tl_user(PEER_ID, 1 << 1, b"Upgrade Fixture Peer")))
+        db.execute('''WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+                      INSERT OR IGNORE INTO messages_v2(mid, uid, read_state, send_state, date, data, out, ttl, media, imp,
+                          mention, forwards, thread_reply_id, is_channel, reply_to_message_id, group_id, reply_to_story_id)
+                      SELECT i, ?, 1, 0, 1700000000 + i, NULL, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 FROM n''', (BULK_ROWS, BULK_UID))
+        db.commit()
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    owner = shell("stat -c %%u:%%g %s" % APP_DIR).strip()
+    shell("rm -f %s-wal %s-shm" % (DB, DB))
+    adb("push", local, DB, timeout=300)
+    shell("chown %s %s; chmod 660 %s; restorecon %s" % (owner, DB, DB, DB))
+    log("database at schema %d, %d bytes, with %d extra message rows" % (version, os.path.getsize(local), BULK_ROWS))
+    return version
+
+
+def database_after(tag):
+    shell("am force-stop %s" % PKG)
+    tmp = tempfile.mkdtemp()
+    local = os.path.join(tmp, "cache4.db")
+    adb("pull", DB, local)
+    for side in ("-wal", "-shm"):
+        adb("pull", DB + side, local + side)
+    with sqlite3.connect(local) as db:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        rows = db.execute("SELECT COUNT(*) FROM messages_v2 WHERE uid = ?", (BULK_UID,)).fetchone()[0]
+        sentinel = db.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'parva_upgrade_test_sentinel'").fetchone()[0]
+        check = db.execute("PRAGMA quick_check").fetchone()[0]
+    ok = version == 186 and rows == BULK_ROWS and sentinel == 1 and check == "ok"
+    log("DATABASE %s: schema %d, extra rows %d, sentinel %d, %s -> %s" % (tag, version, rows, sentinel, check,
+                                                                          "kept" if ok else "NOT KEPT"))
+    return ok
+
+
+def tgnet_key():
+    """Size of tgnet.dat: it holds the datacenters and their keys (a few hundred bytes without a key)."""
+    return shell("stat -c %%s %s/files/tgnet.dat 2>/dev/null" % APP_DIR).strip() or "missing"
+
+
+def advanced_tabs():
+    """Parvagram settings > Experimental on the upgraded installation: run_tests.p10b_advanced_tabs_layout.
+
+    Returns True or False for the layout, or None when the screen could not be reached (not a layout result).
+    """
+    import run_tests as rt
+    from ui import Check, find, swipe_up, tap, wait
+    start()
+    if not wait(r"^(Search Chats|Search|New Message)$", 90):
+        log("advanced tabs: the chat list did not come")
+        return None
+    settings = find(r"^Settings$")
+    if settings:
+        tap(settings)
+    else:
+        rt.open_settings()
+    entry = wait(r"^Parvagram settings$", 10)
+    for _ in range(8):
+        if entry:
+            break
+        swipe_up()
+        entry = find(r"^Parvagram settings$")
+    if not entry:
+        log("advanced tabs: Parvagram settings not found: %s" % rt.texts()[:20])
+        return None
+    tap(entry)
+    time.sleep(2)
+    rt.state["logged_in"] = True
+    before = len(Check.results)
+    rt.p10b_advanced_tabs_layout()
+    recorded = Check.results[before:]
+    if not recorded:
+        return None
+    name, ok, detail = recorded[-1]
+    if not ok and detail.startswith("Advanced not found"):
+        return None
+    return ok
+
+
+def main():
+    variant, expect, apks = sys.argv[1], sys.argv[2], sys.argv[3:]
+    ui_checks = os.environ.get("PARVA_UI_CHECKS") == variant
+    online_after = variant in ("v2ray_online", "online")
+    adb("wait-for-device")
+    adb("root")
+    time.sleep(3)
+    adb("wait-for-device")
+    shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; "
+          "settings put global animator_duration_scale 0; settings put global anr_show_background 1")
+    log("===== variant %s: %s =====" % (variant, " -> ".join(os.path.basename(os.path.dirname(a)) or a for a in apks)))
+
+    # The installation users have: started online once, so tgnet makes and saves its permanent key.
+    network(True)
+    install(apks[0], clean=True)
+    # Setup, not the gate: the key comes from a real server over the runner's network, so a slow first start is given
+    # one more, longer try (logged).
+    for attempt, online_wait in ((1, 30), (2, 90)):
+        network(True)
+        start()
+        first = observe("setup_intro_online", 120)
+        time.sleep(online_wait)
+        shell("am force-stop %s" % PKG)
+        log("tgnet.dat after the online intro: %s bytes" % tgnet_key())
+        network(False)
+        seed_account()
+        start()
+        signed = observe("setup_signed_in_offline", 90)
+        if signed == "chat_list":
+            break
+        log("setup attempt %d: the seeded account did not reach the chat list on the old version (%s, intro %s)"
+            % (attempt, signed, first))
+    else:
+        log("SETUP FAILED: the seeded account did not reach the chat list on the old version")
+        sys.exit(2)
+    seed_database()
+
+    # The variant's saved state, set on the old version as a user would have it.
+    if variant == "socks":
+        edit_prefs("mainconfig.xml", {"proxy_enabled": True, "proxy_type": 0, "proxy_ip": "10.0.2.2", "proxy_port": 1080})
+    elif variant in ("v2ray", "v2ray_online"):
+        edit_prefs("mainconfig.xml", {"proxy_enabled": True, "proxy_type": 3, "proxy_ip": "www.speedtest.net",
+                                      "proxy_port": 2053, "proxy_user": "SV1", "proxy_secret": VLESS})
+    network(online_after)
+    start()
+    base = observe("old_version_with_%s" % variant, 120)
+    if base != "chat_list" and not (variant == "online" and base == "login"):
+        log("SETUP FAILED: the old version itself did not reach the chat list with %s (%s)" % (variant, base))
+        sys.exit(2)
+    shell("am force-stop %s" % PKG)
+    if variant == "engine":
+        # As saved from the server config (the old version does not know the key, so it is set after its last run).
+        edit_prefs("mainconfig.xml", {"android_mtproto_engine": True})
+    log("tgnet.dat before the upgrade: %s bytes" % tgnet_key())
+
+    results = []
+    for i, apk in enumerate(apks[1:], 1):
+        name = os.path.basename(os.path.dirname(apk)) or "apk%d" % i
+        install(apk, clean=False)
+        start()
+        a = observe("%s_%s_first_start" % (variant, name), 150)
+        start()
+        b = observe("%s_%s_after_full_stop" % (variant, name), 120)
+        kept = database_after("%s_%s" % (variant, name)) if "chat_list" in (a, b) else None
+        log("tgnet.dat after %s: %s bytes" % (name, tgnet_key()))
+        results.append((name, a, b, kept))
+
+    tabs = None
+    if ui_checks and results[-1][1] == "chat_list" and results[-1][2] == "chat_list":
+        tabs = advanced_tabs()
+
+    log("\n===== RESULT variant %s =====" % variant)
+    for name, a, b, kept in results:
+        log("%s: first start %s, after a full stop %s, database %s" % (name, a, b, {True: "kept", False: "NOT KEPT", None: "-"}[kept]))
+    if ui_checks:
+        log("advanced tabs on %s: %s" % (results[-1][0], {True: "pass", False: "FAIL", None: "not reached (not a layout result)"}[tabs]))
+        if tabs is False:
+            sys.exit(1)
+    if expect == "chat_list":
+        name, a, b, kept = results[-1]
+        # Online, a server that is reached drops the account it never authorized: the login screen there is the
+        # server's answer, not the app's. Offline nothing can drop it.
+        want = ("chat_list", "login") if online_after else ("chat_list",)
+        if a not in want or b not in want or (a == "chat_list" or b == "chat_list") and not kept:
+            log("REQUIRED: %s must reach the %s on both starts, with the database kept" % (name, " or ".join(want)))
+            sys.exit(1)
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

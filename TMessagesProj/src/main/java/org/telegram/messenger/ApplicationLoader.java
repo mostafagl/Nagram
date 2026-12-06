@@ -103,9 +103,8 @@ public class ApplicationLoader extends Application {
             applicationContext = getApplicationContext();
         } catch (Throwable ignore) {
         }
-        Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> {
-            Log.e("nagram", "from " + thread.toString(), error);
-        });
+        // Logs, then lets the system end the process: a main thread that only logged left the app on its logo.
+        MainThreadCrash.install();
     }
 
     public static ILocationServiceProvider getLocationServiceProvider() {

@@ -570,6 +570,122 @@ def p09_background():
     launch()
 
 
+@phase
+def p07b_scheduled_first_entry():
+    """A message just scheduled shows in the scheduled list on its first opening, without leaving and coming back."""
+    if not state["peer"]:
+        Check.record("scheduled message on first entry", False, "no peer")
+        return
+    launch()
+    open_peer_chat()
+    text = "Scheduled from Parvagram %04d" % random.randint(0, 9999)
+    field = find(r"^Message$", None, cls="EditText") or next((x for x in dump() if "EditText" in x.cls), None)
+    if not field:
+        Check.record("scheduled message on first entry", False, "no message field")
+        return
+    tap_xy(field.cx, field.cy)
+    type_text(text)
+    time.sleep(1)
+    send = find(r"^Send$")
+    if not send:
+        Check.record("scheduled message on first entry", False, "no send button")
+        return
+    long_press(send)
+    if not wait(r"^Schedule message$", 8):
+        Check.record("scheduled message on first entry", False, "no schedule option: %s" % texts()[:15])
+        back()
+        return
+    tap(r"^Schedule message$")
+    button = wait(r"^Send (today|tomorrow|on)|^Schedule", 10)
+    shot("schedule_picker")
+    if not button:
+        Check.record("scheduled message on first entry", False, "no schedule button: %s" % texts()[:15])
+        back()
+        return
+    tap(button)
+    time.sleep(2)
+    # The first scheduled message opens the scheduled list by itself; otherwise open it from the input field.
+    if not wait(r"^Scheduled Messages$|^Scheduled messages$", 8):
+        opener = find(r"^Scheduled Messages$|^Scheduled messages$")
+        if opener:
+            tap(opener)
+    shown = wait(re.escape(text), 10) is not None
+    shot("scheduled_first_entry")
+    Check.record("scheduled message shows on the first entry to the scheduled list", shown, "" if shown else str(texts()[:20]))
+    back()
+    back()
+
+
+@phase
+def p10b_advanced_tabs_layout():
+    """Parvagram settings > Advanced: tab labels keep off the screen edges, and no row is drawn under the tab strip."""
+    if not state["logged_in"]:
+        Check.record("advanced tabs layout", False, "not logged in")
+        return
+    entry = find(r"آزمایشی|پیشرفته|Experimental|Advanced")
+    for _ in range(6):
+        if entry:
+            break
+        swipe_up()
+        entry = find(r"آزمایشی|پیشرفته|Experimental|Advanced")
+    if not entry:
+        Check.record("advanced tabs layout", False, "Advanced not found: %s" % texts()[:15])
+        return
+    tap(entry)
+    time.sleep(2)
+    density = int((re.findall(r"(\d+)\s*$", shell("wm density").strip()) or ["420"])[-1]) / 160.0
+    from ui import screen_size
+    w, _ = screen_size()
+    names = r"^(ظاهر|چت.*|حریم.*|شبکه.*|Appearance|Chats & media|Privacy & filters|Network & storage)$"
+    edge = int(10 * density)
+    problems = []
+
+    def tabs_on_screen():
+        nodes = dump()
+        # A tab's title starts with its icon: an em space and a space before the name.
+        return nodes, sorted((n for n in nodes if re.match(names, n.label.strip()) and n.t < 600), key=lambda n: n.l)
+
+    def padded(t, where):
+        if t.r - t.l > 0 and (t.l < edge or t.r > w - edge):
+            problems.append("%s: tab %r at [%d,%d] closer than %d px to the edge" % (where, t.label.strip(), t.l, t.r, edge))
+
+    for step in range(3):
+        nodes, tabs = tabs_on_screen()
+        if len(tabs) < 2:
+            problems.append("tabs not found: %s" % [n.label for n in nodes][:15])
+            break
+        top, bottom = min(t.t for t in tabs), max(t.b for t in tabs)
+        if step == 0:
+            padded(tabs[0], "first tab, strip at its start")
+        for t in tabs:
+            # The strip scrolls: a tab partly out of view is cut at the strip's bounds (the screen's edges) in the
+            # dump, while drawn it stops at the strip's padding. The first and last tabs are checked in full view.
+            if t.l > 0 and t.r < w:
+                padded(t, "step %d" % step)
+        for n in nodes:
+            if n in tabs or not n.label or n.b <= top or n.t >= bottom:
+                continue
+            if n.t > top - int(4 * density):  # a row label inside the tab band
+                problems.append("%r [%d..%d] under the tabs [%d..%d]" % (n.label[:30], n.t, n.b, top, bottom))
+        shot("advanced_tabs_%d" % step)
+        swipe_up(0.4)
+        time.sleep(1)
+    if len(tabs) >= 2:
+        # The strip scrolled to its end: the last tab in full view, padded from the right edge.
+        y = tabs[0].cy
+        for _ in range(2):
+            shell("input swipe %d %d %d %d 300" % (int(w * 0.85), y, int(w * 0.15), y))
+            time.sleep(1)
+        nodes, tabs = tabs_on_screen()
+        shot("advanced_tabs_strip_end")
+        if not tabs or not re.match(r"^(شبکه.*|Network & storage)$", tabs[-1].label.strip()):
+            problems.append("strip end: last tab not found: %s" % [t.label.strip() for t in tabs])
+        else:
+            padded(tabs[-1], "last tab, strip at its end")
+    Check.record("advanced tabs: padded labels, list starts below the tabs", not problems, "; ".join(problems)[:600])
+    back()
+
+
 def open_settings():
     # Drawer button at the top-left (top-right in RTL); the drawer has Settings.
     tap_xy(70, 150)
@@ -676,8 +792,8 @@ def main():
     # from the app and the privacy settings. Then V2Ray (connect, send through it), then the heavy
     # proxy phases (ping all, subscriptions), which have taken the emulator down before.
     for p in (p00_test_dc_scheme, p01_launch, p05_login, p06_peer_messages, p06b_app_sends_message, p06c_privacy_settings,
-              p07_chat_history, p08_chat_preview, p09_background, p02_vless_link, p06d_send_through_v2ray,
-              p03_proxy_list, p13_proxy_ping_all, p04_subscription, p10_persian_nconfig, p11_font_and_bubbles,
+              p07_chat_history, p07b_scheduled_first_entry, p08_chat_preview, p09_background, p02_vless_link, p06d_send_through_v2ray,
+              p03_proxy_list, p13_proxy_ping_all, p04_subscription, p10_persian_nconfig, p10b_advanced_tabs_layout, p11_font_and_bubbles,
               p12_v2ray_sheet_fa):
         p()
         try:

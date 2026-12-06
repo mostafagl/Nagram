@@ -276,7 +276,7 @@ jobs:
           # Lets V2RayTelegramProbeTest send its probe to a real Telegram DC (the runner can reach Telegram).
           export PARVA_NETWORK_TESTS=1
           # AGP 9 otherwise creates unit tests only for the tested (debug) build type.
-          ./gradlew TMessagesProj:testReleaseUnitTest -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests '*AyuGhostUtilsTest' --tests '*ContactChangesTest' --tests '*LocalLastSeenTest' --tests '*ProxyRotationHealthTest' --tests '*V2RaySubscriptionNamesTest' --tests '*GifPlaybackPolicyTest' --tests '*ManualProxyChecksTest' --tests '*FolderArchiveRuleTest' --tests '*NotificationAvatarLoadsTest' --tests '*V2RayTelegramProbeTest' --tests '*KeepScreenOnTest' --tests '*V2RayLocalSocksAuthTest' --tests '*GhostRequestFilterTest' --tests '*ProxyQualityStoreTest' --tests '*V2RayHysteria2Test' --tests '*LayerFallbackTest' --tests '*ParvaTranslateTest' --tests '*ParvaStartupMigrationsTest' --tests '*SmoothCornerTest' --tests '*ActivityHistoryTest' --tests '*DeletedMediaPrefetchTest' --tests '*BotMenuTitleWidthTest' --tests '*RoundPlaybackRecoveryTest' --build-cache --no-configuration-cache -PparvaDevelopmentBuild=false
+          ./gradlew TMessagesProj:testReleaseUnitTest -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests '*AyuGhostUtilsTest' --tests '*ContactChangesTest' --tests '*LocalLastSeenTest' --tests '*ProxyRotationHealthTest' --tests '*V2RaySubscriptionNamesTest' --tests '*GifPlaybackPolicyTest' --tests '*ManualProxyChecksTest' --tests '*FolderArchiveRuleTest' --tests '*NotificationAvatarLoadsTest' --tests '*V2RayTelegramProbeTest' --tests '*KeepScreenOnTest' --tests '*V2RayLocalSocksAuthTest' --tests '*GhostRequestFilterTest' --tests '*ProxyQualityStoreTest' --tests '*V2RayHysteria2Test' --tests '*LayerFallbackTest' --tests '*ParvaTranslateTest' --tests '*ParvaStartupMigrationsTest' --tests '*SmoothCornerTest' --tests '*ActivityHistoryTest' --tests '*DeletedMediaPrefetchTest' --tests '*BotMenuTitleWidthTest' --tests '*RoundPlaybackRecoveryTest' --tests '*ProxyCleanupPlanTest' --tests '*MainThreadCrashTest' --build-cache --no-configuration-cache -PparvaDevelopmentBuild=false
           R=TMessagesProj/build/test-results/testReleaseUnitTest
           for f in $R/TEST-*.xml; do grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f" || true; done
           if grep -q '<testcase name="realTelegramDcAnswers"[^>]*/>' $R/TEST-org.telegram.utils.proxy.V2RayTelegramProbeTest.xml; then
@@ -339,13 +339,24 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           GH_TOKEN: ${{ github.token }}
+          # The upgrade with a signed-in account runs in its own job (upgrade) on a clean runner: here, with the
+          # build's files on disk, the extra installs and database copies took the runner down.
+          PARVA_UPGRADE_FIXTURE: false
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash bin/scripts/smoke_test.sh
+          # The runner passes each line to sh -c in double quotes: no quotes or shell syntax here.
+          script: bash bin/scripts/emulator_checks.sh
+      - name: Upload upgrade test diagnostics
+        if: failure() || (github.head_ref || github.ref_name) == 'fix/13.4.4-startup-migration'
+        uses: actions/upload-artifact@v7
+        with:
+          name: upgrade-diagnostics
+          path: upgrade-diagnostics
+          if-no-files-found: ignore
   uitest:
     name: Emulator UI test
     # The private APK handoff uses the build job's launch smoke test only.
@@ -396,6 +407,59 @@ jobs:
         with:
           name: ui-test
           path: uitest-out
+  upgrade:
+    name: Upgrade a signed-in installation (${{ matrix.variant }}, ${{ matrix.path }})
+    # Users update in place: a signed-in installation of the published release (and of preview 1263) is upgraded to
+    # this build without clearing data, and must show the chat list on the first start and after a full stop, with
+    # its database kept. The account is put into the app's storage (the test DC no longer signs in new test
+    # accounts), with the permanent key tgnet made itself: see bin/scripts/uitest/hang_repro.py.
+    if: (github.head_ref || github.ref_name) != 'fix/contact-photo-archive'
+    runs-on: ubuntu-latest
+    needs:
+      - build
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # V2Ray is not here: on this emulator the published release itself ends at start with a V2Ray proxy saved
+        # (SIGILL in the native Xray core's thread, under the emulator's arm64 translation), so there is nothing to
+        # upgrade from. `hang_repro.sh v2ray repro` shows it.
+        variant: [plain, socks, engine]
+        # Each path on its own emulator, as on a phone: published -> this build, and published -> 1263 -> this build.
+        path: [direct, via-1263]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Debug
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Upgrade the published release and preview 1263 in place
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UITEST_OUT: ${{ github.workspace }}/upgrade-out
+          # The tab layout of Parvagram settings > Experimental, on the upgraded installation of this variant.
+          PARVA_UI_CHECKS: plain
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # The runner passes each line to sh -c in double quotes: no quotes or shell syntax here.
+          script: bash bin/scripts/uitest/hang_repro.sh ${{ matrix.variant }} gate apk ${{ matrix.path }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: upgrade-${{ matrix.variant }}-${{ matrix.path }}
+          path: upgrade-out
   release:
     name: Publish validated prerelease
     runs-on: ubuntu-latest
@@ -404,6 +468,8 @@ jobs:
       # A build whose UI test failed a critical check (app health, login, sending a message,
       # privacy settings) is never published, not even as a pre-release.
       - uitest
+      # Nor one that loses the signed-in account or does not start after an in-place upgrade.
+      - upgrade
     # Only builds signed with the app's key: anything else couldn't update the installed app.
     if: needs.build.outputs.stable_key == 'true' && (github.head_ref || github.ref_name) != 'feature/contact-activity-smart-proxy-voice-ghost' && (github.head_ref || github.ref_name) != 'fix/contact-photo-archive'
     permissions:
