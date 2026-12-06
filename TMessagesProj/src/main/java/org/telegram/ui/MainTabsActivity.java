@@ -1538,7 +1538,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (tabs != null) {
             for (GlassTabView tabView : tabs) {
-                tabView.updateColorsLottie();
+                // The settings slide's slot has no tab: run from onResume, a null here ended the main thread on the
+                // first start with an account, and the app stayed on its logo (13.4.4 preview 1263).
+                if (tabView != null) {
+                    tabView.updateColorsLottie();
+                }
             }
         }
     }
