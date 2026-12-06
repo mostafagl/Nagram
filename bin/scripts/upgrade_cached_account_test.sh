@@ -132,9 +132,18 @@ must() {
   "$@" || { echo "::error::$label failed"; dump_diag "$label"; exit 1; }
 }
 
-cold_start() {
+# The fixture account has no authorization key, and the network layer logs out a saved user without one when it
+# starts (ConnectionsManager::loadConfig, the same in 13.3.1). A real account has its key in tgnet.dat; the fixture
+# drops that file before every start so that what is tested is the app's own upgrade of the cached account and
+# database. Persisting a real authorization across the upgrade is not covered here.
+launch() {
   adb shell am force-stop "$PKG"
+  adb shell "rm -f $APP_DIR/files/tgnet.dat $APP_DIR/files/tgnet.dat.bak"
   adb shell am start -W -n "$ACT" >/dev/null
+}
+
+cold_start() {
+  launch
 }
 
 pull_db() {
@@ -176,7 +185,7 @@ PY
     adb push "$RAW/$prefs" "$APP_DIR/shared_prefs/$prefs" >/dev/null
     adb shell "chown $APP_UID $APP_DIR/shared_prefs/$prefs; chmod 660 $APP_DIR/shared_prefs/$prefs; restorecon $APP_DIR/shared_prefs/$prefs"
   done
-  adb shell am start -W -n "$ACT" >/dev/null
+  launch
   must baseline-chat-list wait_for_chat_list "13.3.1 baseline with offline cached account" 30
   adb shell am force-stop "$PKG"
 
@@ -237,7 +246,7 @@ echo "===== PATH A: 13.3.1 stable -> this build ====="
 install_baseline
 adb logcat -c
 adb install -r "$NEW_APK"
-adb shell am start -W -n "$ACT" >/dev/null
+launch
 check_upgraded path-a "This build (x86_64), from 13.3.1"
 
 echo "===== PATH B: 13.3.1 stable -> 13.4.4 preview 1263 -> this build ====="
@@ -245,7 +254,7 @@ curl -fsSL -o "$RAW/preview.apk" "$PREVIEW_URL"
 install_baseline
 adb logcat -c
 adb install -r "$RAW/preview.apk"
-adb shell am start -W -n "$ACT" >/dev/null
+launch
 # Control, not a requirement: whether this emulator reproduces the reported hang of the preview.
 if wait_for_chat_list "Preview 1263 after in-place upgrade" 40; then
   echo "Control: preview 1263 reached the chat list here (the reported hang is not reproduced on this emulator)"
@@ -263,6 +272,6 @@ fi
 adb shell am force-stop "$PKG"
 adb logcat -c
 adb install -r "$NEW_ARM_APK"
-adb shell am start -W -n "$ACT" >/dev/null
+launch
 check_upgraded path-b "This build (arm64-v8a), from preview 1263"
 echo "Upgrade paths A and B passed"
