@@ -52,7 +52,8 @@ BULK_UID = 900000099
 BULK_ROWS = 400000
 LOGIN = re.compile(r"^(Start Messaging|Your phone number|Phone number|Your Phone)$", re.I)
 CHAT_LIST = re.compile(r"^(Search Chats|Search|New Message)$", re.I)
-ANR = re.compile(r"isn.t responding", re.I)
+ANR = re.compile(r"Parvagram isn.t responding", re.I)
+OTHER_ANR = re.compile(r"isn.t responding", re.I)
 
 
 def screen():
@@ -92,8 +93,10 @@ def start():
 
 
 def crashes():
+    """The crash log since the start: the exception, its causes and their stacks (the app's code is obfuscated, but
+    the exception types and messages, and the framework frames, are not)."""
     out = shell("logcat -d -b crash")
-    return [l for l in out.splitlines() if re.search(r"FATAL EXCEPTION|Process: |Fatal signal|Abort message", l)][:12]
+    return [l for l in out.splitlines() if l.strip() and "uiautomator" not in l][:150]
 
 
 def stacks(tag):
@@ -118,8 +121,9 @@ def stacks(tag):
     for line in crashes():
         log("crash:", line)
     lines = [l for l in shell("logcat -d -v brief", timeout=60).splitlines()
-             if re.search(r"tmessages|parvagram|GoLog|V2Ray|Xray|tgnet|AndroidRuntime|ActivityManager: (ANR|Process)", l, re.I)]
-    log("\n".join(lines[-60:]))
+             if re.search(r"nagram|tmessages|parvagram|GoLog|V2Ray|Xray|tgnet|AndroidRuntime|ActivityManager: (ANR|Process)", l, re.I)
+             and "uiautomator" not in l and not re.search(r"AndroidRuntime\(\s*\d+\): (>>>>>>|Using default|Leaving lock|Calling main|Shutting down)", l)]
+    log("\n".join(lines[-150:]))
 
 
 def observe(tag, seconds):
@@ -134,6 +138,13 @@ def observe(tag, seconds):
             if any(ANR.search(l) for l, _ in labels):
                 result = "anr"
                 break
+            if any(OTHER_ANR.search(l) for l, _ in labels):
+                # Another app's dialog (the emulator's launcher at boot): let it wait, it is not the app's state.
+                from ui import find, tap_xy
+                n = find(r"^Wait$")
+                if n:
+                    tap_xy(n.cx, n.cy)
+                continue
             if any(LOGIN.match(l) for l in own):
                 result = "login"
                 break
@@ -156,9 +167,10 @@ def observe(tag, seconds):
             f.write(data)
     except Exception:  # noqa
         pass
-    for line in crashes():
-        log("crash during %s: %s" % (tag, line))
-    if result in ("anr", "hang", "dead"):
+    found = crashes()
+    if found:
+        log("%s: %d crash log lines (printed below)" % (tag, len(found)))
+    if result in ("anr", "hang", "dead") or found:
         stacks(tag)
     return result
 

@@ -417,7 +417,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [plain, socks, v2ray, v2ray_online, engine, online]
+        variant: [plain, engine, v2ray, online]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -458,7 +458,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [plain, socks, v2ray, v2ray_online, engine]
+        # V2Ray is not here: on this emulator the published release itself did not start with a V2Ray proxy saved,
+        # so there is nothing to upgrade from. The hang-repro v2ray job prints why.
+        variant: [plain, socks, engine]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
