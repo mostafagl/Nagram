@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Runs hang_repro.py for one variant (see there) on a disposable rooted emulator.
 #   hang_repro.sh <variant> repro          published 13.3.1 (1262) -> preview 1263: reports what 1263 does
-#   hang_repro.sh <variant> gate <apk-dir> published release -> this build, and published -> 1263 -> this build:
-#                                          this build must reach the chat list on both starts (exit 1 otherwise)
+#   hang_repro.sh <variant> gate <apk-dir> <path>
+#                                          path direct: published release -> this build; path via-1263: published ->
+#                                          1263 -> this build. This build must reach the chat list on both starts
+#                                          (exit 1 otherwise). One path per emulator: a second clean install of the
+#                                          old version on the same emulator lost its seeded account at setup.
 set -euo pipefail
 VARIANT="$1"
 MODE="$2"
@@ -36,7 +39,8 @@ mkdir -p apks/this-build
 cp "$NEW_SRC" apks/this-build/Parvagram-arm64-v8a.apk
 NEW=apks/this-build/Parvagram-arm64-v8a.apk
 echo "This build: $(basename "$NEW_SRC"); published: $LATEST_URL"
-status=0
-python3 "$HERE/hang_repro.py" "$VARIANT" chat_list apks/published/Parvagram-arm64-v8a.apk "$NEW" || status=1
-python3 "$HERE/hang_repro.py" "$VARIANT" chat_list apks/published/Parvagram-arm64-v8a.apk "$PREVIEW" "$NEW" || status=1
-exit $status
+case "${4:-}" in
+  direct) python3 "$HERE/hang_repro.py" "$VARIANT" chat_list apks/published/Parvagram-arm64-v8a.apk "$NEW" ;;
+  via-1263) python3 "$HERE/hang_repro.py" "$VARIANT" chat_list apks/published/Parvagram-arm64-v8a.apk "$PREVIEW" "$NEW" ;;
+  *) echo "path: direct or via-1263"; exit 1 ;;
+esac
