@@ -50,6 +50,27 @@ dump_diag() {
   fi
   adb logcat -d -t 3000 > "$DIAG/$label-logcat.txt" 2>&1 || true
   adb logcat -d -b crash > "$DIAG/$label-crash.txt" 2>&1 || true
+  # The same in short, in the job log: what is on screen, the top activity, and the app's own log lines.
+  echo "--- $label: on screen (text | content-desc | class) ---"
+  python3 - "$RAW/screen.xml" <<'PY' || true
+import sys
+import xml.etree.ElementTree as ET
+for node in ET.parse(sys.argv[1]).iter('node'):
+    text, desc = node.get('text', '').strip(), node.get('content-desc', '').strip()
+    if text or desc:
+        print(f"{text[:80]} | {desc[:80]} | {node.get('class', '').rsplit('.', 1)[-1]} | {node.get('package')}")
+PY
+  echo "--- $label: activities ---"
+  cat "$DIAG/$label-activities.txt" || true
+  echo "--- $label: app log ---"
+  if [ -n "$pid" ]; then
+    adb logcat -d --pid="$pid" -t 150 2>/dev/null | cut -c1-300 || true
+  fi
+  grep -E "AndroidRuntime|FATAL|tmessages|parvagram" "$DIAG/$label-logcat.txt" | grep -vE "ActivityManager|WindowManager|AiAiEcho|PackageManager|nativeloader" | tail -60 | cut -c1-300 || true
+  echo "--- $label: anr traces, main thread ---"
+  for f in "$DIAG/$label-anr"/*; do
+    [ -f "$f" ] && awk '/^"main"/{p=1} p&&/^$/{exit} p' "$f" | head -60
+  done 2>/dev/null || true
 }
 
 # Waits until every one of the content descriptions (case-insensitive) is on screen, or any one of them with "any".
@@ -124,6 +145,10 @@ install_baseline() {
   adb uninstall "$PKG" >/dev/null || true
   adb install published.apk
   adb shell am force-stop "$PKG"
+  # A system permission dialog over the chat list would hide it from the check; the grants survive updates.
+  for perm in POST_NOTIFICATIONS READ_CONTACTS WRITE_CONTACTS; do
+    adb shell pm grant "$PKG" "android.permission.$perm" 2>/dev/null || true
+  done
   APP_UID=$(adb shell stat -c '%u:%g' "$APP_DIR" | tr -d '\r')
   [[ "$APP_UID" =~ ^[0-9]+:[0-9]+$ ]]
   python3 - "$RAW" "$SELF_ID" <<'PY'
