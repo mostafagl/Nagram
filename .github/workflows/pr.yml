@@ -476,6 +476,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           UITEST_OUT: ${{ github.workspace }}/upgrade-out
+          # The tab layout of Parvagram settings > Experimental, on the upgraded installation of this variant.
+          PARVA_UI_CHECKS: plain
         with:
           api-level: 34
           arch: x86_64

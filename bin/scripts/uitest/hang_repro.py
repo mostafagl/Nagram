@@ -271,8 +271,48 @@ def tgnet_key():
     return shell("stat -c %%s %s/files/tgnet.dat 2>/dev/null" % APP_DIR).strip() or "missing"
 
 
+def advanced_tabs():
+    """Parvagram settings > Experimental on the upgraded installation: run_tests.p10b_advanced_tabs_layout.
+
+    Returns True or False for the layout, or None when the screen could not be reached (not a layout result).
+    """
+    import run_tests as rt
+    from ui import Check, find, swipe_up, tap, wait
+    start()
+    if not wait(r"^(Search Chats|Search|New Message)$", 90):
+        log("advanced tabs: the chat list did not come")
+        return None
+    settings = find(r"^Settings$")
+    if settings:
+        tap(settings)
+    else:
+        rt.open_settings()
+    entry = wait(r"^Parvagram settings$", 10)
+    for _ in range(8):
+        if entry:
+            break
+        swipe_up()
+        entry = find(r"^Parvagram settings$")
+    if not entry:
+        log("advanced tabs: Parvagram settings not found: %s" % rt.texts()[:20])
+        return None
+    tap(entry)
+    time.sleep(2)
+    rt.state["logged_in"] = True
+    before = len(Check.results)
+    rt.p10b_advanced_tabs_layout()
+    recorded = Check.results[before:]
+    if not recorded:
+        return None
+    name, ok, detail = recorded[-1]
+    if not ok and detail.startswith("Advanced not found"):
+        return None
+    return ok
+
+
 def main():
     variant, expect, apks = sys.argv[1], sys.argv[2], sys.argv[3:]
+    ui_checks = os.environ.get("PARVA_UI_CHECKS") == variant
     online_after = variant in ("v2ray_online", "online")
     adb("wait-for-device")
     adb("root")
@@ -329,9 +369,17 @@ def main():
         log("tgnet.dat after %s: %s bytes" % (name, tgnet_key()))
         results.append((name, a, b, kept))
 
+    tabs = None
+    if ui_checks and results[-1][1] == "chat_list" and results[-1][2] == "chat_list":
+        tabs = advanced_tabs()
+
     log("\n===== RESULT variant %s =====" % variant)
     for name, a, b, kept in results:
         log("%s: first start %s, after a full stop %s, database %s" % (name, a, b, {True: "kept", False: "NOT KEPT", None: "-"}[kept]))
+    if ui_checks:
+        log("advanced tabs on %s: %s" % (results[-1][0], {True: "pass", False: "FAIL", None: "not reached (not a layout result)"}[tabs]))
+        if tabs is False:
+            sys.exit(1)
     if expect == "chat_list":
         name, a, b, kept = results[-1]
         # Online, a server that is reached drops the account it never authorized: the login screen there is the
