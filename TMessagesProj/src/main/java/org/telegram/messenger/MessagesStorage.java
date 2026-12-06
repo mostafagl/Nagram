@@ -867,39 +867,6 @@ public class MessagesStorage extends BaseController {
         }
     }
 
-    // A database below this size gets the slow indexes during the blocking migration, with the "Optimizing" screen up:
-    // there a pass takes seconds at most. Larger ones are left to the background builder.
-    private static final long DEFERRED_INDEX_INLINE_MAX_SIZE = 1024L * 1024L * 1024L;
-
-    // Storage queue, at the end of the blocking migration, on the app's own connection (nothing else uses it yet).
-    private void buildDeferredIndexesDuringMigration() {
-        try {
-            final long size = cacheFile != null ? cacheFile.length() : Long.MAX_VALUE;
-            if (size >= DEFERRED_INDEX_INLINE_MAX_SIZE) {
-                return;
-            }
-            // The kill switch as last received; MessagesController may not exist yet at this point.
-            if (!MessagesController.getMainSettings(currentAccount).getBoolean("databaseMigrationEnabled", true)) {
-                return;
-            }
-            for (int i = 0; i < DEFERRED_INDEXES.length; i++) {
-                final String name = DEFERRED_INDEXES[i][0];
-                if (indexExists(name)) {
-                    continue;
-                }
-                final long start = SystemClock.elapsedRealtime();
-                for (int a = 1; a < DEFERRED_INDEXES[i].length; a++) {
-                    database.executeFast(DEFERRED_INDEXES[i][a]).stepThis().dispose();
-                }
-                FileLog.d("deferred index " + name + " built during migration in " + (SystemClock.elapsedRealtime() - start) + "ms, db size " + size);
-            }
-        } catch (Throwable e) {
-            // Must not reach the caller: there a failed migration step makes the app recreate the database. Whatever
-            // is still missing is picked up by the background builder.
-            FileLog.e(e);
-        }
-    }
-
     // Storage queue. Called every time the database is opened.
     private void checkDeferredIndexes() {
         unreadIndexedBy = "";
@@ -1236,7 +1203,8 @@ public class MessagesStorage extends BaseController {
         final long migrationStart = System.currentTimeMillis();
         FileLog.d("MessagesStorage start db migration from " + version + " to " + LAST_DB_VERSION + ", db size " + (cacheFile != null ? cacheFile.length() : -1));
         version = DatabaseMigrationHelper.migrate(MessagesStorage.this, version);
-        buildDeferredIndexesDuringMigration();
+        // Optional message indexes are checked after open and built later on the storage queue.
+        // Do not wait on MessagesController or scan the cached messages while the app starts.
 
         FileLog.d("MessagesStorage db migration finished to varsion " + version + " in " + (System.currentTimeMillis() - migrationStart) + "ms");
         AndroidUtilities.runOnUIThread(() -> {
