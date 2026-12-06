@@ -1020,41 +1020,25 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             }
             @Override public void onComplete(List<SharedConfig.ProxyInfo> measured, int unavailable) {
                 if (getParentActivity() == null || testProgressDialog != progressOwner) return;
-                final List<SharedConfig.ProxyInfo> failed = new ArrayList<>();
-                final List<SharedConfig.ProxyInfo> firstResponded = new ArrayList<>();
-                for (SharedConfig.ProxyInfo info : measured) {
-                    if (!isSameProxy(info, originalSettings)) continue;
-                    if (hasPing(info)) firstResponded.add(info);
-                    else failed.add(info);
-                }
-                final int firstSkipped = scope.size() - firstResponded.size() - failed.size();
-                if (failed.isEmpty()) {
+                final org.telegram.messenger.ProxyCleanupPlan.Test<SharedConfig.ProxyInfo> unchanged = info -> isSameProxy(info, originalSettings);
+                final org.telegram.messenger.ProxyCleanupPlan<SharedConfig.ProxyInfo> plan =
+                        org.telegram.messenger.ProxyCleanupPlan.firstPass(scope, measured, unchanged, ProxyListActivity::hasPing);
+                if (!plan.needsSecondPass()) {
                     dismissTestProgress();
-                    showProxyCleanupResult(0, firstSkipped, !firstResponded.isEmpty());
+                    org.telegram.messenger.ProxyCleanupPlan.Result<SharedConfig.ProxyInfo> result = plan.withoutSecondPass(unchanged);
+                    showProxyCleanupResult(0, result.skipped, result.anyResponded);
                     return;
                 }
-                boolean started = org.telegram.messenger.ProxyRotationController.checkManually(failed, new org.telegram.messenger.ProxyRotationController.ManualCheckListener() {
+                boolean started = org.telegram.messenger.ProxyRotationController.checkManually(plan.firstFailed, new org.telegram.messenger.ProxyRotationController.ManualCheckListener() {
                     @Override public void onProgress(int done, int total) {
                         if (testProgressDialog == progressOwner) progressOwner.setMessage(getString(R.string.ProxyDeleteSecondPass) + " " + done + "/" + total);
                     }
                     @Override public void onComplete(List<SharedConfig.ProxyInfo> retested, int unavailableAgain) {
                         if (getParentActivity() == null || testProgressDialog != progressOwner) return;
                         dismissTestProgress();
-                        final List<SharedConfig.ProxyInfo> dead = new ArrayList<>();
-                        int verified = 0;
-                        boolean anyResponded = false;
-                        for (SharedConfig.ProxyInfo info : firstResponded) {
-                            if (isSameProxy(info, originalSettings)) anyResponded = true;
-                        }
-                        for (SharedConfig.ProxyInfo info : retested) {
-                            if (!isSameProxy(info, originalSettings)) continue;
-                            verified++;
-                            if (hasPing(info)) anyResponded = true;
-                            else dead.add(info);
-                        }
-                        final int skipped = firstSkipped + failed.size() - verified;
-                        if (!anyResponded || dead.isEmpty()) showProxyCleanupResult(dead.size(), skipped, anyResponded);
-                        else confirmDelete(dead, originalSettings, skipped);
+                        org.telegram.messenger.ProxyCleanupPlan.Result<SharedConfig.ProxyInfo> result = plan.secondPass(retested, unchanged, ProxyListActivity::hasPing);
+                        if (!result.offerDeletion()) showProxyCleanupResult(result.failedTwice.size(), result.skipped, result.anyResponded);
+                        else confirmDelete(result.failedTwice, originalSettings, result.skipped);
                     }
                 });
                 if (!started) {
