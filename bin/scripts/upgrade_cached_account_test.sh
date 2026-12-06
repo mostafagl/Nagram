@@ -73,7 +73,8 @@ PY
   done 2>/dev/null || true
 }
 
-# Waits until every one of the content descriptions (case-insensitive) is on screen, or any one of them with "any".
+# Waits until every one of the labels is on screen, or any one of them with "any". A label is a content
+# description or a text (case-insensitive); "a|b" accepts either.
 wait_for_labels() {
   local tries="$1" mode="$2"
   shift 2
@@ -84,9 +85,14 @@ wait_for_labels() {
 import sys
 import xml.etree.ElementTree as ET
 nodes = ET.parse(sys.argv[1]).iter('node')
-labels = {node.get('content-desc','').strip().casefold() for node in nodes if node.get('package') == sys.argv[2]}
-wanted = {w.casefold() for w in sys.argv[4:]}
-sys.exit(0 if (wanted & labels if sys.argv[3] == 'any' else wanted <= labels) else 1)
+labels = set()
+for node in nodes:
+    if node.get('package') == sys.argv[2]:
+        labels.add(node.get('content-desc', '').strip().casefold())
+        labels.add(node.get('text', '').strip().casefold())
+groups = [set(w.casefold().split('|')) for w in sys.argv[4:]]
+found = [bool(group & labels) for group in groups]
+sys.exit(0 if (any(found) if sys.argv[3] == 'any' else all(found)) else 1)
 PY
     then
       return 0
@@ -98,7 +104,8 @@ PY
 
 wait_for_chat_list() {
   local name="$1" tries="${2:-20}"
-  if wait_for_labels "$tries" all 'search' 'new message'; then
+  # The search field is "Search Chats" in 13.3.1; a search button is "Search".
+  if wait_for_labels "$tries" all 'search|search chats' 'new message'; then
     echo "$name: the chat list and compose controls are drawn"
     return 0
   fi
@@ -110,7 +117,7 @@ wait_for_chat_list() {
 open_cached_chat() {
   local name="$1" tries="${2:-20}"
   adb shell am start -W -a android.intent.action.VIEW -d "tg://openmessage?user_id=$PEER_ID" -n "$ACT" >/dev/null
-  if wait_for_labels "$tries" any 'attach media' 'emoji, stickers, and gifs'; then
+  if wait_for_labels "$tries" any 'attach media' 'emoji, stickers, and gifs' 'message'; then
     echo "$name: the cached chat opened with its input field"
     return 0
   fi
