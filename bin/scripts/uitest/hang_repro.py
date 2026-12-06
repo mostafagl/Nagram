@@ -78,40 +78,37 @@ def pid():
     return shell("pidof %s" % PKG).strip()
 
 
-def online():
-    return "1 received" in shell("ping -c 1 -W 3 149.154.167.50 2>/dev/null; ping -c 1 -W 3 8.8.8.8 2>/dev/null")
-
-
 def app_uid():
     return shell("stat -c %%u %s 2>/dev/null" % APP_DIR).strip()
 
 
+FIREWALLS = ("iptables", "ip6tables")
+
+
+def app_rules(tool):
+    return [r for r in shell("%s -S OUTPUT 2>/dev/null" % tool).splitlines() if "--uid-owner" in r and "REJECT" in r]
+
+
 def network(on):
-    """Turns the emulator's network on or off, and checks it. Offline, the app's own traffic is also rejected: a radio
-    the system turns back on (Wi-Fi kept on in airplane mode) must not let the server see the seeded account."""
-    shell("iptables -D OUTPUT -m owner --uid-owner %s -j REJECT 2>/dev/null" % (app_uid() or "0"))
+    """Online or offline for the app alone: offline, its own traffic (IPv4 and IPv6) is rejected.
+
+    The emulator's network is left on. Turning its radios off and on again did not bring it back reliably: the next
+    installation's first start then made no key, and the seeded account was signed out (loadConfig: no key for the
+    current datacenter)."""
+    for tool in FIREWALLS:
+        for rule in app_rules(tool):
+            shell("%s %s" % (tool, rule.replace("-A OUTPUT", "-D OUTPUT", 1)))
     if on:
-        shell("cmd connectivity airplane-mode disable")
-        time.sleep(2)
-        shell("svc wifi enable; svc data enable")
-        for _ in range(20):
-            if online():
-                return
-            time.sleep(3)
-        log("network: still offline after turning it on")
+        if any(app_rules(tool) for tool in FIREWALLS):
+            raise SystemExit("network: the app's traffic is still rejected")
         return
-    shell("cmd connectivity airplane-mode enable")
-    time.sleep(2)
-    shell("svc wifi disable; svc data disable")
     uid = app_uid()
-    if uid.isdigit():
-        shell("iptables -A OUTPUT -m owner --uid-owner %s -j REJECT" % uid)
-    for _ in range(10):
-        if not online():
-            return
-        shell("svc wifi disable; svc data disable")
-        time.sleep(3)
-    log("network: the emulator stays online with the radios off; the app's own traffic is rejected (uid %s)" % uid)
+    if not uid.isdigit():
+        raise SystemExit("network: the app is not installed, so its traffic cannot be rejected")
+    for tool in FIREWALLS:
+        shell("%s -A OUTPUT -m owner --uid-owner %s -j REJECT" % (tool, uid))
+    if not all(app_rules(tool) for tool in FIREWALLS):
+        raise SystemExit("network: could not reject the app's traffic (uid %s)" % uid)
 
 
 def start():
@@ -365,17 +362,25 @@ def main():
     # The installation users have: started online once, so tgnet makes and saves its permanent key.
     network(True)
     install(apks[0], clean=True)
-    start()
-    first = observe("setup_intro_online", 120)
-    time.sleep(30)
-    shell("am force-stop %s" % PKG)
-    log("tgnet.dat after the online intro: %s bytes" % tgnet_key())
-    network(False)
-    seed_account()
-    start()
-    signed = observe("setup_signed_in_offline", 90)
-    if signed != "chat_list":
-        log("SETUP FAILED: the seeded account did not reach the chat list on the old version (%s, intro %s)" % (signed, first))
+    # Setup, not the gate: the key comes from a real server over the runner's network, so a slow first start is given
+    # one more, longer try (logged).
+    for attempt, online_wait in ((1, 30), (2, 90)):
+        network(True)
+        start()
+        first = observe("setup_intro_online", 120)
+        time.sleep(online_wait)
+        shell("am force-stop %s" % PKG)
+        log("tgnet.dat after the online intro: %s bytes" % tgnet_key())
+        network(False)
+        seed_account()
+        start()
+        signed = observe("setup_signed_in_offline", 90)
+        if signed == "chat_list":
+            break
+        log("setup attempt %d: the seeded account did not reach the chat list on the old version (%s, intro %s)"
+            % (attempt, signed, first))
+    else:
+        log("SETUP FAILED: the seeded account did not reach the chat list on the old version")
         sys.exit(2)
     seed_database()
 

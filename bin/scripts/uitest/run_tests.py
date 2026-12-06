@@ -637,19 +637,31 @@ def p10b_advanced_tabs_layout():
     from ui import screen_size
     w, _ = screen_size()
     names = r"^(ظاهر|چت.*|حریم.*|شبکه.*|Appearance|Chats & media|Privacy & filters|Network & storage)$"
+    edge = int(10 * density)
     problems = []
-    for step in range(3):
+
+    def tabs_on_screen():
         nodes = dump()
         # A tab's title starts with its icon: an em space and a space before the name.
-        tabs = [n for n in nodes if re.match(names, n.label.strip()) and n.t < 600]
+        return nodes, sorted((n for n in nodes if re.match(names, n.label.strip()) and n.t < 600), key=lambda n: n.l)
+
+    def padded(t, where):
+        if t.r - t.l > 0 and (t.l < edge or t.r > w - edge):
+            problems.append("%s: tab %r at [%d,%d] closer than %d px to the edge" % (where, t.label.strip(), t.l, t.r, edge))
+
+    for step in range(3):
+        nodes, tabs = tabs_on_screen()
         if len(tabs) < 2:
             problems.append("tabs not found: %s" % [n.label for n in nodes][:15])
             break
         top, bottom = min(t.t for t in tabs), max(t.b for t in tabs)
-        edge = int(10 * density)
+        if step == 0:
+            padded(tabs[0], "first tab, strip at its start")
         for t in tabs:
-            if t.r - t.l > 0 and (t.l < edge or t.r > w - edge):
-                problems.append("tab %r at [%d,%d] touches the edge (%d px)" % (t.label, t.l, t.r, edge))
+            # The strip scrolls: a tab partly out of view is cut at the strip's bounds (the screen's edges) in the
+            # dump, while drawn it stops at the strip's padding. The first and last tabs are checked in full view.
+            if t.l > 0 and t.r < w:
+                padded(t, "step %d" % step)
         for n in nodes:
             if n in tabs or not n.label or n.b <= top or n.t >= bottom:
                 continue
@@ -658,6 +670,18 @@ def p10b_advanced_tabs_layout():
         shot("advanced_tabs_%d" % step)
         swipe_up(0.4)
         time.sleep(1)
+    if len(tabs) >= 2:
+        # The strip scrolled to its end: the last tab in full view, padded from the right edge.
+        y = tabs[0].cy
+        for _ in range(2):
+            shell("input swipe %d %d %d %d 300" % (int(w * 0.85), y, int(w * 0.15), y))
+            time.sleep(1)
+        nodes, tabs = tabs_on_screen()
+        shot("advanced_tabs_strip_end")
+        if not tabs or not re.match(r"^(شبکه.*|Network & storage)$", tabs[-1].label.strip()):
+            problems.append("strip end: last tab not found: %s" % [t.label.strip() for t in tabs])
+        else:
+            padded(tabs[-1], "last tab, strip at its end")
     Check.record("advanced tabs: padded labels, list starts below the tabs", not problems, "; ".join(problems)[:600])
     back()
 
