@@ -339,6 +339,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           GH_TOKEN: ${{ github.token }}
+          PARVA_UPGRADE_FIXTURE: ${{ (github.head_ref || github.ref_name) == 'fix/13.4.4-startup-migration' }}
         with:
           api-level: 34
           arch: x86_64
@@ -347,7 +348,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             bash bin/scripts/smoke_test.sh &&
-            if [ "${{ github.head_ref || github.ref_name }}" = "fix/13.4.4-startup-migration" ]; then
+            if [ "$PARVA_UPGRADE_FIXTURE" = "true" ]; then
               bash bin/scripts/upgrade_cached_account_test.sh
             fi
   uitest:
