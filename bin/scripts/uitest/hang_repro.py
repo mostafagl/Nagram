@@ -78,12 +78,40 @@ def pid():
     return shell("pidof %s" % PKG).strip()
 
 
+def online():
+    return "1 received" in shell("ping -c 1 -W 3 149.154.167.50 2>/dev/null; ping -c 1 -W 3 8.8.8.8 2>/dev/null")
+
+
+def app_uid():
+    return shell("stat -c %%u %s 2>/dev/null" % APP_DIR).strip()
+
+
 def network(on):
+    """Turns the emulator's network on or off, and checks it. Offline, the app's own traffic is also rejected: a radio
+    the system turns back on (Wi-Fi kept on in airplane mode) must not let the server see the seeded account."""
+    shell("iptables -D OUTPUT -m owner --uid-owner %s -j REJECT 2>/dev/null" % (app_uid() or "0"))
     if on:
-        shell("cmd connectivity airplane-mode disable; svc wifi enable; svc data enable")
-    else:
-        shell("svc wifi disable; svc data disable; cmd connectivity airplane-mode enable")
-    time.sleep(5)
+        shell("cmd connectivity airplane-mode disable")
+        time.sleep(2)
+        shell("svc wifi enable; svc data enable")
+        for _ in range(20):
+            if online():
+                return
+            time.sleep(3)
+        log("network: still offline after turning it on")
+        return
+    shell("cmd connectivity airplane-mode enable")
+    time.sleep(2)
+    shell("svc wifi disable; svc data disable")
+    uid = app_uid()
+    if uid.isdigit():
+        shell("iptables -A OUTPUT -m owner --uid-owner %s -j REJECT" % uid)
+    for _ in range(10):
+        if not online():
+            return
+        shell("svc wifi disable; svc data disable")
+        time.sleep(3)
+    log("network: the emulator stays online with the radios off; the app's own traffic is rejected (uid %s)" % uid)
 
 
 def start():

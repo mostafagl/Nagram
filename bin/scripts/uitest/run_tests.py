@@ -640,7 +640,8 @@ def p10b_advanced_tabs_layout():
     problems = []
     for step in range(3):
         nodes = dump()
-        tabs = [n for n in nodes if re.match(names, n.label) and n.t < 600]
+        # A tab's title starts with its icon: an em space and a space before the name.
+        tabs = [n for n in nodes if re.match(names, n.label.strip()) and n.t < 600]
         if len(tabs) < 2:
             problems.append("tabs not found: %s" % [n.label for n in nodes][:15])
             break

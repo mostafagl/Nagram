@@ -407,43 +407,6 @@ jobs:
         with:
           name: ui-test
           path: uitest-out
-  hang-repro:
-    name: Preview 1263 upgrade repro (${{ matrix.variant }})
-    # Report only: what the 13.4.4 preview that stuck on the logo (1263) does when installed over a signed-in 13.3.1
-    # (1262) with each kind of saved state. Needs no build of this commit, so it reports within minutes.
-    if: (github.head_ref || github.ref_name) == 'fix/13.4.4-startup-migration'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [plain, engine, v2ray, online]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Install 1263 over a signed-in 1262
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          UITEST_OUT: ${{ github.workspace }}/hang-repro-out
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          # The runner passes each line to sh -c in double quotes: no quotes or shell syntax here.
-          script: bash bin/scripts/uitest/hang_repro.sh ${{ matrix.variant }} repro
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: hang-repro-${{ matrix.variant }}
-          path: hang-repro-out
   upgrade:
     name: Upgrade a signed-in installation (${{ matrix.variant }})
     # Users update in place: a signed-in installation of the published release (and of preview 1263) is upgraded to
@@ -458,8 +421,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # V2Ray is not here: on this emulator the published release itself did not start with a V2Ray proxy saved,
-        # so there is nothing to upgrade from. The hang-repro v2ray job prints why.
+        # V2Ray is not here: on this emulator the published release itself ends at start with a V2Ray proxy saved
+        # (SIGILL in the native Xray core's thread, under the emulator's arm64 translation), so there is nothing to
+        # upgrade from. `hang_repro.sh v2ray repro` shows it.
         variant: [plain, socks, engine]
     steps:
       - name: Checkout
