@@ -490,7 +490,10 @@ def music_ui():
     seed_music()
     start()
     if not wait(r"^(Search Chats|Search|New Message)$", 90):
-        log("music: the chat list did not come")
+        log("music: the chat list did not come; process %r" % pid())
+        export_shot("music_no_chat_list")
+        for line in crashes()[:60]:
+            log("music crash: %s" % line[:300])
         return None
     dialog = wait(r"Upgrade Fixture Peer", 20)
     export_shot("music_dialogs")
