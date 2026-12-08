@@ -31,6 +31,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.function.Function;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class FileLoader extends BaseController {
 
     private static final int PRIORITY_STREAM = 4;
@@ -227,6 +229,7 @@ public class FileLoader extends BaseController {
 
     public static Function<Integer, FileLoaderDelegate> delegateFactory;
     private FileLoaderDelegate delegate = null;
+    private final DownloadAutoResume autoResume = new DownloadAutoResume();
 
     private FileLoaderDelegate getDelegate() {
         if (delegate != null) return delegate;
@@ -615,6 +618,7 @@ public class FileLoader extends BaseController {
         } else {
             fileName = name;
         }
+        autoResume.forget(fileName);
         LoadOperationUIObject uiObject = loadOperationPathsUI.remove(fileName);
         Runnable runnable = uiObject != null ? uiObject.loadInternalRunnable : null;
         boolean removed = uiObject != null;
@@ -638,6 +642,7 @@ public class FileLoader extends BaseController {
     public void cancel(FileLoadOperation operation) {
         if (operation == null) return;
         final String fileName = operation.getFileName();
+        autoResume.forget(fileName);
         LoadOperationUIObject uiObject = loadOperationPathsUI.remove(fileName);
         Runnable runnable = uiObject != null ? uiObject.loadInternalRunnable : null;
         boolean removed = uiObject != null;
@@ -861,6 +866,10 @@ public class FileLoader extends BaseController {
         final String finalFileName = fileName;
         FileLoadOperation operation = loadOperationPaths.get(finalFileName);
 
+        // [Parva] what a resumed download is loaded again with (see DownloadAutoResume)
+        final int requestedPriority = priority;
+        final Object requestedParent = parentObject;
+        final TLRPC.TL_fileLocationToBeDeprecated requestedLocation = location;
         priority = getPriorityValue(priority);
 
         if (operation != null) {
@@ -1033,6 +1042,7 @@ public class FileLoader extends BaseController {
                 }
 
                 if (!operation.isPreloadVideoOperation()) {
+                    autoResume.forget(fileName);
                     loadOperationPathsUI.remove(fileName);
                     if (getDelegate() != null) {
                         delegate.fileDidLoaded(fileName, finalFile, parentObject, finalType);
@@ -1044,6 +1054,22 @@ public class FileLoader extends BaseController {
 
             @Override
             public void didFailedLoadingFile(FileLoadOperation operation, int reason) {
+                // [Parva] "Resume stopped downloads": a download that ran out of retries is loaded again after a short
+                // wait, as a second tap would, instead of stopping. Off: Telegram's behaviour below.
+                final long resumeIn = stream == null && cacheType != 10 && NekoConfig.autoResumeDownloads.Bool()
+                        ? autoResume.onStopped(fileName, reason, operation.getDownloadedBytes()) : 0;
+                if (resumeIn > 0) {
+                    final Runnable resume = () -> loadFileInternal(document, secureDocument, webDocument, requestedLocation, imageLocation,
+                            requestedParent, locationExt, locationSize, requestedPriority, null, 0, false, cacheType);
+                    // Kept as loading meanwhile; cancelling the file cancels the pending resume (cancelLoadFile).
+                    final LoadOperationUIObject uiObject = new LoadOperationUIObject();
+                    uiObject.loadInternalRunnable = resume;
+                    loadOperationPathsUI.put(fileName, uiObject);
+                    checkDownloadQueue(operation, operation.getQueue());
+                    fileLoaderQueue.postRunnable(resume, resumeIn);
+                    return;
+                }
+                autoResume.forget(fileName);
                 loadOperationPathsUI.remove(fileName);
                 checkDownloadQueue(operation, operation.getQueue());
                 if (getDelegate() != null) {

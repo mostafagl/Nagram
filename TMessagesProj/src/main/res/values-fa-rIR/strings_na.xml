@@ -927,6 +927,8 @@
     <string name="AccDescrHoldToDictate">برای دیکته نگه دارید</string>
     <string name="ParvaSpeechDownloadedOf">%1$s از %2$s</string>
     <string name="ParvaEnhancedFileLoaderInfo">دانلود با تکه‌های ۵۱۲ کیلوبایتی و ۸ درخواست هم‌زمان (به‌جای ۱۲۸ کیلوبایت و ۴)، مانند حالت سریع خود تلگرام؛ آپلود فایل‌های کوچک هم با تکه‌های بزرگ‌تر. روی اینترنت خیلی کند (در حد 2G) خودکار خاموش می‌شود.</string>
+    <string name="ParvaAutoResumeDownloads">ادامه خودکار دانلودهای قطع‌شده</string>
+    <string name="ParvaAutoResumeDownloadsInfo">وقتی دانلود به خاطر قطع و وصل شدن اتصال متوقف می‌شود (RETRY_LIMIT)، چند ثانیه بعد خودش از همان‌جایی که دانلود شده ادامه می‌دهد؛ مثل این که دوباره روی آن بزنید. بعد از ۶ تلاش پشت سر هم بدون پیشرفت، دست می‌کشد. خاموش: مثل تلگرام.</string>
     <string name="ParvaActivityList">لیست فعالیت‌ها</string>
     <string name="ParvaActivityTabAll">همه</string>
     <string name="ParvaActivityTabProfile">پروفایل</string>

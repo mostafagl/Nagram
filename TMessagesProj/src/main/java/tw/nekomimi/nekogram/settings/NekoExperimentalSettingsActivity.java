@@ -89,6 +89,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
 //    private final AbstractConfigCell smoothKeyboardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.smoothKeyboard));
     private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader, LocaleController.getString(R.string.ParvaEnhancedFileLoaderInfo)));
+    private final AbstractConfigCell autoResumeDownloadsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.autoResumeDownloads, LocaleController.getString(R.string.ParvaAutoResumeDownloadsInfo)));
 //    private final AbstractConfigCell proxyAutoSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.proxyAutoSwitch));
     private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("SensitiveDisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     //    private final NekomuraTGCell ignoreContentRestrictionsRow = addNekomuraTGCell(nkmrCells.new NekomuraTGTextCheck(NekoConfig.ignoreContentRestrictions, LocaleController.getString("IgnoreContentRestrictionsNotice")));
@@ -209,7 +210,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                         regexFiltersEnableInChatsRow, hideProxySponsorChannelRow, dividerPrivacy,
                         headerStory, disableStoriesRow, dividerStory};
             default:
-                return new AbstractConfigCell[]{headerNetwork, enhancedFileLoaderRow, disableSecondAddressRow, showRPCErrorRow, dividerNetwork,
+                return new AbstractConfigCell[]{headerNetwork, enhancedFileLoaderRow, autoResumeDownloadsRow, disableSecondAddressRow, showRPCErrorRow, dividerNetwork,
                         header3, externalStickerCacheRow, externalStickerCacheAutoSyncRow, externalStickerCacheDirNameTypeRow,
                         externalStickerCacheSyncAllRow, externalStickerCacheDeleteAllRow, divider2};
         }

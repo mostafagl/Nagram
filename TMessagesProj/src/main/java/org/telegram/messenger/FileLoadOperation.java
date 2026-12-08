@@ -833,6 +833,11 @@ public class FileLoadOperation {
         notLoadedBytesRangesCopy = new ArrayList<>(notLoadedBytesRanges);
     }
 
+    /** [Parva] Bytes written so far, for DownloadAutoResume's progress check. */
+    public long getDownloadedBytes() {
+        return downloadedBytes;
+    }
+
     public void pause() {
         if (state != stateDownloading) {
             return;

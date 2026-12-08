@@ -881,6 +881,8 @@
     <string name="ParvaTypingMenuInfo">While you type, the paperclip turns into ⋮ with: Replace text (find a word in what you typed and replace it everywhere), turn off the link preview, and sign the message. Off keeps the paperclip.</string>
     <string name="ParvaSpeechDownloadedOf">%1$s of %2$s</string>
     <string name="ParvaEnhancedFileLoaderInfo">Downloads in 512 KB parts, 8 at a time (normally 128 KB, 4), as Telegram\'s own fast mode; small uploads use bigger parts. Off on slow (2G-class) connections.</string>
+    <string name="ParvaAutoResumeDownloads">Resume stopped downloads</string>
+    <string name="ParvaAutoResumeDownloadsInfo">When a download stops because the connection keeps dropping (RETRY_LIMIT), start it again by itself after a few seconds, from what is already downloaded, as a second tap would. Stops trying after 6 attempts in a row without progress. Off: as in Telegram.</string>
     <string name="ParvaActivityList">Activity list</string>
     <string name="ParvaActivityTabAll">All</string>
     <string name="ParvaActivityTabProfile">Profile</string>
