@@ -921,4 +921,6 @@
     <string name="ParvaMusicTelegramDefaultInfo">Show music messages and the player exactly as in Telegram, without Parvagram\'s transfer details, bitrate and equalizer.</string>
     <string name="ParvaMusicTransferInfo">Music download and upload details</string>
     <string name="ParvaMusicTransferInfoInfo">While a song downloads or uploads, show how much is done, the percent and the speed; otherwise its size and bitrate.</string>
+    <string name="ParvaMusicDownloading">Downloading %1$s</string>
+    <string name="ParvaMusicDownloadQueue">Download the queue (%1$d)</string>
 </resources>
