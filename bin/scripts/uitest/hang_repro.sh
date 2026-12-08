@@ -11,6 +11,8 @@ VARIANT="$1"
 MODE="$2"
 REPO=${GITHUB_REPOSITORY:-mostafagl/Nagram}
 HERE=$(cd "$(dirname "$0")" && pwd)
+# Pillow only shrinks the diagnostic music screenshots in the log; without it they are logged as PNG.
+python3 -m pip install --quiet pillow >/dev/null 2>&1 || true
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 || { echo "Disposable emulator required"; exit 1; }
 
 fetch() {

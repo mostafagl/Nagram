@@ -971,5 +971,20 @@
     <string name="ParvaMusicStateDownload">دانلود %1$s</string>
     <string name="ParvaMusicStateUpload">در حال ارسال %1$s</string>
     <string name="ParvaMusicStateStopped">توقف در %1$s</string>
+    <string name="ParvaPlayerPlayingFrom">در حال پخش از گفتگو با</string>
+    <string name="ParvaPlayerSaved">ذخیره شده</string>
+    <string name="ParvaPlayerDownloadAmount">دانلود %1$s · %2$s از %3$s</string>
+    <string name="ParvaPlayerSpeed">سرعت %1$s</string>
+    <string name="ParvaPlayerSleepTimer">تایمر خواب</string>
+    <string name="ParvaPlayerSleepIn">توقف تا %1$d دقیقه</string>
+    <string name="ParvaPlayerSleepOff">خاموش کردن تایمر</string>
+    <string name="ParvaPlayerMinutes">%1$d دقیقه</string>
+    <string name="ParvaPlayerGoToMessage">رفتن به پیام</string>
+    <string name="ParvaPlayerQueue">صف پخش</string>
+    <string name="ParvaPlayerQueueCount">%1$d آهنگ از این گفتگو</string>
+    <string name="ParvaPlayerFilterAll">همه</string>
+    <string name="ParvaPlayerFilterSaved">دانلودشده</string>
+    <string name="ParvaPlayerDownloadAll">دانلود همه</string>
+    <string name="ParvaPlayerClassic">پخش‌کننده‌ی تلگرام</string>
     <string name="ParvaMusicDownloadQueue">دانلود صف پخش (%1$d)</string>
 </resources>

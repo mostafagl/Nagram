@@ -376,6 +376,142 @@ def advanced_tabs():
     return ok
 
 
+
+# ----------------------------------------------------------------------------------------------- music UI (diagnostic)
+# The redesigned music bubble and player, on the signed-in offline installation: music messages from the fixture peer
+# are put into the app's database the way the app stores them, the chat is opened and a song is played (offline, so
+# it stays at the start of its download), then the player and its queue are opened. Screenshots are written as JPEG
+# into the log between MUSICSHOT markers (the job's artifacts may not be readable where they are reviewed).
+# No verdict: this is evidence for the layout, not a gate.
+
+def tl_bytes(b):
+    import struct
+    if len(b) < 254:
+        out = bytes([len(b)]) + b
+    else:
+        out = b"\xfe" + struct.pack("<I", len(b))[:3] + b
+    return out + b"\x00" * (-len(out) % 4)
+
+
+def tl_music_message(mid, date, doc_id, title, performer, duration, size, file_name):
+    """TLRPC.TL_message (0x7600b9d3) from the peer with TL_messageMediaDocument: TL_document with audio and file name."""
+    import struct
+    peer = lambda uid: struct.pack("<Iq", 0x59511722, uid)
+    audio = struct.pack("<III", 0x9852f9c6, 1 | 2, duration) + tl_bytes(title.encode()) + tl_bytes(performer.encode())
+    name = struct.pack("<I", 0x15590068) + tl_bytes(file_name.encode())
+    attributes = struct.pack("<II", 0x1cb5c415, 2) + audio + name
+    document = (struct.pack("<IIqq", 0x8fd4c4d8, 0, doc_id, doc_id * 7 + 1) + tl_bytes(b"") + struct.pack("<I", date)
+                + tl_bytes(b"audio/mpeg") + struct.pack("<qi", size, 2) + attributes)
+    media = struct.pack("<II", 0x52d8ccd9, 1) + document
+    flags = (1 << 8) | (1 << 9)
+    return (struct.pack("<IIIi", 0x7600b9d3, flags, 0, mid) + peer(PEER_ID) + peer(PEER_ID) + struct.pack("<i", date)
+            + tl_bytes(b"") + media)
+
+
+MUSIC = [("Divooneh (Shahrzad)", "Mohsen Chavoshi", 274, 4613734, "Divooneh.mp3"),
+         ("Baroon Baroone", "Reza Sadeghi", 232, 4404019, "Baroon.mp3"),
+         ("Gole Sangam", "Ali Zand Vakili", 298, 5872025, "Gole Sangam.mp3")]
+
+
+def seed_music():
+    shell("am force-stop %s" % PKG)
+    tmp = tempfile.mkdtemp()
+    local = os.path.join(tmp, "cache4.db")
+    adb("pull", DB, local)
+    for side in ("-wal", "-shm"):
+        adb("pull", DB + side, local + side)
+    now = int(time.time())
+    with sqlite3.connect(local) as db:
+        for i, (title, performer, duration, size, file_name) in enumerate(MUSIC):
+            mid = 7001 + i
+            data = tl_music_message(mid, now - 300 + i * 60, 5_000_000_000_000 + mid, title, performer, duration, size, file_name)
+            db.execute("""INSERT OR REPLACE INTO messages_v2(mid, uid, read_state, send_state, date, data, out, ttl, media, imp,
+                              mention, forwards, thread_reply_id, is_channel, reply_to_message_id, group_id, reply_to_story_id)
+                          VALUES (?, ?, 1, 0, ?, ?, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)""", (mid, PEER_ID, now - 300 + i * 60, data))
+        columns = [r[1] for r in db.execute("PRAGMA table_info(dialogs)")]
+        values = {c: 0 for c in columns}
+        values.update({"did": PEER_ID, "date": now - 180, "last_mid": 7001 + len(MUSIC) - 1, "inbox_max": 7001 + len(MUSIC) - 1, "data": None})
+        db.execute("INSERT OR REPLACE INTO dialogs(%s) VALUES (%s)" % (", ".join(columns), ", ".join("?" * len(columns))),
+                   [values[c] for c in columns])
+        db.commit()
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    owner = shell("stat -c %%u:%%g %s" % APP_DIR).strip()
+    shell("rm -f %s-wal %s-shm" % (DB, DB))
+    adb("push", local, DB, timeout=300)
+    shell("chown %s %s; chmod 660 %s; restorecon %s" % (owner, DB, DB, DB))
+    log("music: %d music messages from the fixture peer put into the database" % len(MUSIC))
+
+
+def export_shot(name):
+    """The screen as a small JPEG, base64 in the log between markers (PNG when Pillow is missing)."""
+    import base64
+    import io
+    from ui import shot
+    labels = shot(name)
+    data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+    kind = "png"
+    try:
+        from PIL import Image
+        img = Image.open(io.BytesIO(data)).convert("RGB")
+        img = img.resize((540, int(img.height * 540 / img.width)))
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=72)
+        data = buf.getvalue()
+        kind = "jpg"
+    except Exception as e:  # noqa
+        log("music: no Pillow (%s), raw PNG" % e)
+    text = base64.b64encode(data).decode()
+    print("MUSICSHOT-BEGIN %s %s %d" % (name, kind, len(text)), flush=True)
+    for i in range(0, len(text), 3000):
+        print("MUSICSHOT " + text[i:i + 3000], flush=True)
+    print("MUSICSHOT-END %s" % name, flush=True)
+    return labels
+
+
+def music_ui():
+    from ui import back, find, tap, tap_xy, wait, screen_size
+    seed_music()
+    start()
+    if not wait(r"^(Search Chats|Search|New Message)$", 90):
+        log("music: the chat list did not come")
+        return None
+    dialog = wait(r"Upgrade Fixture Peer", 20)
+    export_shot("music_dialogs")
+    if not dialog:
+        log("music: the fixture peer's dialog is not in the list")
+        return None
+    tap(dialog)
+    time.sleep(4)
+    labels = export_shot("music_chat")
+    log("music chat labels: %s" % labels[:30])
+    song = find(r"Gole Sangam")
+    w, h = screen_size()
+    if song:
+        tap_xy(song.l + int(0.12 * (song.r - song.l)), song.t + int(0.3 * (song.b - song.t)))
+    else:
+        log("music: no node for the song; tapping where the last bubble's cover is")
+        tap_xy(int(w * 0.12), int(h * 0.78))
+    time.sleep(3)
+    export_shot("music_chat_playing")
+    bar = find(r"Gole Sangam|Ali Zand Vakili")
+    top = [n for n in ([bar] if bar else []) if n.t < h * 0.3]
+    if top:
+        tap(top[0])
+    else:
+        tap_xy(w // 2, int(h * 0.135))
+    time.sleep(3)
+    labels = export_shot("music_player")
+    log("music player labels: %s" % labels[:40])
+    queue = find(r"^(Queue|صف پخش)$")
+    if queue:
+        tap(queue)
+        time.sleep(2)
+        export_shot("music_queue_expanded")
+    back()
+    time.sleep(1)
+    back()
+    return True
+
 def main():
     variant, expect, apks = sys.argv[1], sys.argv[2], sys.argv[3:]
     ui_checks = os.environ.get("PARVA_UI_CHECKS") == variant
@@ -451,6 +587,10 @@ def main():
     tabs = None
     if ui_checks and results[-1][1] == "chat_list" and results[-1][2] == "chat_list":
         tabs = advanced_tabs()
+        try:
+            log("music UI (diagnostic): %s" % music_ui())
+        except Exception as e:  # noqa  diagnostic only
+            log("music UI (diagnostic) stopped: %s" % e)
 
     log("\n===== RESULT variant %s =====" % variant)
     for name, a, b, kept in results:

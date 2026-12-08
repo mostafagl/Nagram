@@ -925,5 +925,20 @@
     <string name="ParvaMusicStateDownload">Downloading %1$s</string>
     <string name="ParvaMusicStateUpload">Sending %1$s</string>
     <string name="ParvaMusicStateStopped">Stopped at %1$s</string>
+    <string name="ParvaPlayerPlayingFrom">Playing from the chat with</string>
+    <string name="ParvaPlayerSaved">Saved</string>
+    <string name="ParvaPlayerDownloadAmount">Downloading %1$s · %2$s of %3$s</string>
+    <string name="ParvaPlayerSpeed">Speed %1$s</string>
+    <string name="ParvaPlayerSleepTimer">Sleep timer</string>
+    <string name="ParvaPlayerSleepIn">Pause in %1$d min</string>
+    <string name="ParvaPlayerSleepOff">Turn off the timer</string>
+    <string name="ParvaPlayerMinutes">%1$d minutes</string>
+    <string name="ParvaPlayerGoToMessage">Go to message</string>
+    <string name="ParvaPlayerQueue">Queue</string>
+    <string name="ParvaPlayerQueueCount">%1$d songs from this chat</string>
+    <string name="ParvaPlayerFilterAll">All</string>
+    <string name="ParvaPlayerFilterSaved">Downloaded</string>
+    <string name="ParvaPlayerDownloadAll">Download all</string>
+    <string name="ParvaPlayerClassic">Telegram\'s player</string>
     <string name="ParvaMusicDownloadQueue">Download the queue (%1$d)</string>
 </resources>
