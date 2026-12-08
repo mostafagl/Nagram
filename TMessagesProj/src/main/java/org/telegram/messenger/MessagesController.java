@@ -4924,6 +4924,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (user.bot) {
                     checkBotInfoVersion(user);
                 }
+                // [Parva] a contact's status as this server response gave it (Telegram pushes updateUserStatus only
+                // while this client is online): kept in the contact's activity history, repeats skipped in memory
+                if (user.contact) {
+                    tw.nekomimi.nekogram.helpers.LocalLastSeen.recordServerStatus(currentAccount, user.id, user.status);
+                }
                 if (oldUser != null && user.status != null && oldUser.status != null && user.status.expires != oldUser.status.expires) {
                     return true;
                 }
@@ -18499,11 +18504,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                         // [Parva] the contact's activity list: online / offline exactly as Telegram sent it (hidden
                         // statuses — recently, last week, last month — are not recorded)
-                        if (update.status instanceof TLRPC.TL_userStatusOnline) {
-                            tw.nekomimi.nekogram.helpers.LocalLastSeen.recordStatus(currentAccount, update.user_id, true, update.status.expires);
-                        } else if (update.status instanceof TLRPC.TL_userStatusOffline) {
-                            tw.nekomimi.nekogram.helpers.LocalLastSeen.recordStatus(currentAccount, update.user_id, false, update.status.expires); // its was_online, kept in expires
-                        }
+                        tw.nekomimi.nekogram.helpers.LocalLastSeen.recordServerStatus(currentAccount, update.user_id, update.status);
                         TLRPC.User toDbUser = new TLRPC.TL_user();
                         toDbUser.id = update.user_id;
                         toDbUser.status = update.status;

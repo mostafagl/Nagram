@@ -86,4 +86,29 @@ public class ActivityHistoryTest {
         assertEquals(1, ActivityTimeline.forTab(items, ActivityTimeline.TAB_ONLINE).size());
         assertEquals(2, ActivityTimeline.forTab(items, ActivityTimeline.TAB_OTHER).size());
     }
+
+    @Test
+    public void onlineSeenAgainBeforeItsExpiryIsTheSameSession() {
+        // a user object with the same online status arrives with most responses: one entry while it lasts
+        final ActivityHistory.Entry first = new ActivityHistory.Entry(ActivityHistory.ONLINE, 1_000_000L, 2_000); // until 2_000_000 ms
+        assertTrue(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1_900_000L, 2_200)));
+        assertTrue(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.ONLINE, 2_000_000L + ActivityHistory.SAME_SESSION_MS - 1, 0)));
+        assertFalse(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.ONLINE, 2_000_000L + ActivityHistory.SAME_SESSION_MS, 0)));
+        assertFalse(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 1_100_000L, 1_050)));
+        assertFalse(ActivityHistory.isRepeat(null, first));
+    }
+
+    @Test
+    public void lastAndDeleteOneUser() {
+        final File dir = new File(tmp.getRoot(), "2");
+        final File a = new File(dir, "5.log"), b = new File(dir, "6.log");
+        ActivityHistory.append(a, new ActivityHistory.Entry(ActivityHistory.ONLINE, 10, 0));
+        ActivityHistory.append(a, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 20, 3));
+        ActivityHistory.append(b, new ActivityHistory.Entry(ActivityHistory.ONLINE, 30, 0));
+        assertEquals(ActivityHistory.OFFLINE, ActivityHistory.last(a).type);
+        ActivityHistory.delete(a);
+        assertNull(ActivityHistory.last(a));
+        assertTrue(ActivityHistory.read(a).isEmpty());
+        assertEquals("other contacts keep theirs", 1, ActivityHistory.read(b).size());
+    }
 }

@@ -62,28 +62,77 @@ public final class LocalLastSeen {
         return new java.io.File(new java.io.File(ApplicationLoader.getFilesDirFixed(), "parva_activity"), String.valueOf(account));
     }
 
+    /** [Parva] The newest history entry of each account:user, to skip repeats without reading the file. */
+    private static final ConcurrentHashMap<String, ActivityHistory.Entry> lastEntries = new ConcurrentHashMap<>();
+
     /**
-     * [Parva] A status Telegram sent for {@code userId} ({@code updateUserStatus}): online (until {@code expires}) or
-     * offline (last online at {@code wasOnline}) goes to the contact's activity history. Hidden statuses aren't passed
-     * here; with local last seen off nothing is recorded.
+     * [Parva] A status Telegram gave for {@code userId}: pushed ({@code updateUserStatus}), in a user object of a
+     * server response, or in {@code contacts.getStatuses}. Online and offline go to the contact's activity history;
+     * hidden statuses (recently, last week, last month) and anything from the local cache are never passed here.
+     */
+    public static void recordServerStatus(int account, long userId, org.telegram.tgnet.TLRPC.UserStatus status) {
+        if (status instanceof org.telegram.tgnet.TLRPC.TL_userStatusOnline) {
+            recordStatus(account, userId, true, status.expires);
+        } else if (status instanceof org.telegram.tgnet.TLRPC.TL_userStatusOffline) {
+            recordStatus(account, userId, false, status.expires); // its was_online, kept in expires
+        }
+    }
+
+    /**
+     * [Parva] Online (until {@code serverTime}) or offline (last online at {@code serverTime}) goes to the contact's
+     * activity history. With local last seen off nothing is recorded.
      */
     public static void recordStatus(int account, long userId, boolean online, int serverTime) {
         if (userId <= 0 || !isEnabled() || userId == UserConfig.getInstance(account).getClientUserId()) {
             return;
         }
         final ActivityHistory.Entry entry = new ActivityHistory.Entry(online ? ActivityHistory.ONLINE : ActivityHistory.OFFLINE, System.currentTimeMillis(), Math.max(0, serverTime));
-        final java.io.File file = new java.io.File(historyDir(account), userId + ".log");
-        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> ActivityHistory.append(file, entry));
+        final String k = key(account, userId);
+        if (ActivityHistory.isRepeat(lastEntries.get(k), entry)) {
+            return; // the same status again (user objects come with most responses): no disk work
+        }
+        final java.io.File file = historyFile(account, userId);
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            ActivityHistory.Entry last = lastEntries.get(k);
+            if (last == null) {
+                last = ActivityHistory.last(file);
+                if (last != null) lastEntries.put(k, last);
+            }
+            if (!ActivityHistory.isRepeat(last, entry) && ActivityHistory.append(file, entry)) {
+                lastEntries.put(k, entry);
+            }
+        });
+    }
+
+    private static java.io.File historyFile(int account, long userId) {
+        return new java.io.File(historyDir(account), userId + ".log");
     }
 
     /** [Parva] {@code userId}'s online / offline history on this account, newest first (read from disk: off the UI thread when long). */
     public static java.util.List<ActivityHistory.Entry> getHistory(int account, long userId) {
-        return ActivityHistory.read(new java.io.File(historyDir(account), userId + ".log"));
+        return ActivityHistory.read(historyFile(account, userId));
     }
 
-    /** [Parva] Deletes one contact's online / offline history. */
-    public static void clearHistory(int account, long userId) {
-        new java.io.File(historyDir(account), userId + ".log").delete();
+    /** [Parva] Deletes one contact's online / offline history (after any write already queued), then runs {@code done} on the UI thread. */
+    public static void clearHistory(int account, long userId, Runnable done) {
+        final String k = key(account, userId);
+        final java.io.File file = historyFile(account, userId);
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            ActivityHistory.delete(file);
+            lastEntries.remove(k);
+            if (done != null) org.telegram.messenger.AndroidUtilities.runOnUIThread(done);
+        });
+    }
+
+    /** [Parva] Deletes the online / offline history of every contact on this account (as {@link #clearHistory}). */
+    public static void clearAllHistory(int account, Runnable done) {
+        final String prefix = account + ":";
+        final java.io.File dir = historyDir(account);
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            ActivityHistory.deleteAll(dir);
+            lastEntries.keySet().removeIf(k -> k.startsWith(prefix));
+            if (done != null) org.telegram.messenger.AndroidUtilities.runOnUIThread(done);
+        });
     }
 
     public static synchronized void clearAccount(int account) {
@@ -92,6 +141,7 @@ public final class LocalLastSeen {
         } catch (Throwable ignore) {
         }
         String prefix = account + ":";
+        lastEntries.keySet().removeIf(k -> k.startsWith(prefix));
         SharedPreferences.Editor editor = prefs().edit().remove("history_" + account);
         for (String k : prefs().getAll().keySet()) if (k.startsWith(prefix)) editor.remove(k);
         cache.keySet().removeIf(k -> k.startsWith(prefix));

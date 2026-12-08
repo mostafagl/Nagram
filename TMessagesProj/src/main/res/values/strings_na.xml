@@ -910,4 +910,11 @@
     <string name="ContactPhotoOpenUnavailable">This archived photo is no longer available on this device.</string>
     <string name="ParvaProxyCleanupNothingConfirmed">No configs were confirmed as unresponsive by both tests.</string>
     <string name="ParvaProxyCleanupSkipped">Configs with inconclusive tests kept: %1$d</string>
+    <string name="ParvaClearWhat">What to delete?</string>
+    <string name="ParvaClearChangesLog">Profile changes log</string>
+    <string name="ParvaClearArchivedPhotos">Archived profile photos</string>
+    <string name="ParvaClearOnlineHistory">Online history of all contacts</string>
+    <string name="ParvaClearEverything">All of the above</string>
+    <string name="ParvaClearOnlineHistoryAsk">Delete the recorded online / offline history of all contacts on this account?</string>
+    <string name="ParvaClearEverythingAsk">Delete the changes log, the archived photos and the online history of this account? Telegram itself is not affected.</string>
 </resources>

@@ -127,15 +127,7 @@ public class ContactChangesActivity extends BaseFragment {
                                 reload();
                             }).create());
                 } else if (id == 1 && getParentActivity() != null) {
-                    showDialog(new AlertDialog.Builder(getParentActivity())
-                            .setTitle(LocaleController.getString(R.string.ContactChangesTitle))
-                            .setMessage(LocaleController.getString(R.string.ContactChangesClearAsk))
-                            .setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) -> {
-                                ContactChanges.getInstance(currentAccount).clear();
-                                reload();
-                            })
-                            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                            .create());
+                    showClearChoices();
                 }
             }
         });
@@ -229,10 +221,10 @@ public class ContactChangesActivity extends BaseFragment {
                     showDialog(new AlertDialog.Builder(getParentActivity())
                             .setTitle(LocaleController.getString(R.string.ParvaActivityClearOnline))
                             .setMessage(LocaleController.getString(R.string.ParvaActivityClearOnlineAsk))
-                            .setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) -> {
-                                tw.nekomimi.nekogram.helpers.LocalLastSeen.clearHistory(currentAccount, contactUserId);
-                                reloadContact();
-                            })
+                            .setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) ->
+                                    tw.nekomimi.nekogram.helpers.LocalLastSeen.clearHistory(currentAccount, contactUserId, () -> {
+                                        if (getParentActivity() != null) reloadContact();
+                                    }))
                             .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                             .create());
                 }
@@ -511,6 +503,54 @@ public class ContactChangesActivity extends BaseFragment {
         }
         builder.setNegativeButton(LocaleController.getString(R.string.Close), null);
         showDialog(builder.create());
+    }
+
+    /**
+     * [Parva] "Delete" on the main screen: what to delete. The changes log, the archived photos and the online
+     * history are kept apart, so each is offered on its own (the log alone used to be all it deleted).
+     */
+    private void showClearChoices() {
+        if (getParentActivity() == null) return;
+        final CharSequence[] labels = {
+                LocaleController.getString(R.string.ParvaClearChangesLog),
+                LocaleController.getString(R.string.ParvaClearArchivedPhotos),
+                LocaleController.getString(R.string.ParvaClearOnlineHistory),
+                LocaleController.getString(R.string.ParvaClearEverything)};
+        final int[] icons = {R.drawable.msg_edit, R.drawable.msg_photos, R.drawable.msg_online, R.drawable.msg_delete};
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(R.string.ParvaClearWhat))
+                .setItems(labels, icons, (d, which) -> AndroidUtilities.runOnUIThread(() -> confirmClear(which)))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .create());
+    }
+
+    private void confirmClear(int which) {
+        if (getParentActivity() == null) return;
+        final int ask = which == 0 ? R.string.ContactChangesClearAsk
+                : which == 1 ? R.string.ContactPhotoDeleteAsk
+                : which == 2 ? R.string.ParvaClearOnlineHistoryAsk : R.string.ParvaClearEverythingAsk;
+        AlertDialog dialog = new AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(R.string.ContactChangesTitle))
+                .setMessage(LocaleController.getString(ask))
+                .setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) -> {
+                    if (which == 0 || which == 3) {
+                        ContactChanges.getInstance(currentAccount).clear();
+                        reload();
+                    }
+                    if (which == 1 || which == 3) {
+                        ContactChanges.getInstance(currentAccount).clearArchive(0, null, success -> {
+                            if (!success && getParentActivity() != null) showArchiveMessage(R.string.ContactPhotoDeleteFailed);
+                        });
+                    }
+                    if (which == 2 || which == 3) {
+                        tw.nekomimi.nekogram.helpers.LocalLastSeen.clearAllHistory(currentAccount, null);
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .create();
+        showDialog(dialog);
+        android.widget.TextView button = (android.widget.TextView) dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        if (button != null) button.setTextColor(Theme.getColor(Theme.key_text_RedBold));
     }
 
     private void confirmArchiveDelete(long userId, String photoName) {

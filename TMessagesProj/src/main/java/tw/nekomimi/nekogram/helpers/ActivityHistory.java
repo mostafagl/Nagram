@@ -82,11 +82,29 @@ public final class ActivityHistory {
         return out;
     }
 
-    /** True when {@code e} repeats {@code last}: the same offline, or an online renewing the same session. */
+    /**
+     * True when {@code e} repeats {@code last}: the same offline, or an online renewing the same session (seen again
+     * soon after it was recorded, or before the online it recorded had long expired).
+     */
     static boolean isRepeat(Entry last, Entry e) {
         if (last == null || last.type != e.type) return false;
         if (e.type == OFFLINE) return last.serverTime == e.serverTime || e.serverTime == 0;
-        return e.observedMs - last.observedMs < SAME_SESSION_MS;
+        final long sessionEnd = Math.max(last.observedMs, last.serverTime * 1000L);
+        return e.observedMs - sessionEnd < SAME_SESSION_MS;
+    }
+
+    /** The newest entry, or null. */
+    static Entry last(File file) {
+        final List<Entry> all = readAll(file);
+        return all.isEmpty() ? null : all.get(all.size() - 1);
+    }
+
+    /** Deletes one user's history (in step with {@link #append}). */
+    public static synchronized void delete(File file) {
+        if (file != null) {
+            file.delete();
+            new File(file.getPath() + ".tmp").delete();
+        }
     }
 
     /** Adds {@code e} unless it repeats the last entry; keeps the newest {@link #MAX_PER_USER}. False: not added. */

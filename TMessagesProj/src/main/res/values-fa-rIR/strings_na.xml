@@ -956,4 +956,11 @@
     <string name="ContactPhotoOpenUnavailable">این عکس آرشیوشده دیگر روی این دستگاه در دسترس نیست</string>
     <string name="ParvaProxyCleanupNothingConfirmed">هیچ کانفیگی در دو تست معتبر به عنوان بدون پاسخ تایید نشد</string>
     <string name="ParvaProxyCleanupSkipped">تعداد کانفیگ هایی که نتیجه تستشان نامشخص بود و دست نخورده ماندند: %1$d</string>
+    <string name="ParvaClearWhat">چه چیزی پاک شود؟</string>
+    <string name="ParvaClearChangesLog">فهرست تغییرات پروفایل</string>
+    <string name="ParvaClearArchivedPhotos">عکس‌های پروفایل آرشیوشده</string>
+    <string name="ParvaClearOnlineHistory">تاریخچهٔ آنلاین همهٔ مخاطبین</string>
+    <string name="ParvaClearEverything">همهٔ موارد بالا</string>
+    <string name="ParvaClearOnlineHistoryAsk">تاریخچهٔ آنلاین/آفلاین ثبت‌شدهٔ همهٔ مخاطبین این حساب پاک شود؟</string>
+    <string name="ParvaClearEverythingAsk">فهرست تغییرات، عکس‌های آرشیوشده و تاریخچهٔ آنلاین این حساب پاک شود؟ چیزی در خود تلگرام پاک نمی‌شود.</string>
 </resources>

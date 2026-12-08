@@ -2671,6 +2671,7 @@ public class ContactsController extends BaseController {
                             if (user != null) {
                                 user.status = status.status;
                             }
+                            tw.nekomimi.nekogram.helpers.LocalLastSeen.recordServerStatus(currentAccount, status.user_id, status.status); // [Parva]
                             toDbUser.status = status.status;
                             dbUsersStatus.add(toDbUser);
                         }
