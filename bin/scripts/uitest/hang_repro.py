@@ -32,6 +32,7 @@ Usage: hang_repro.py <variant> <expect> <apk> <apk> [<apk> ...]
 """
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -456,16 +457,69 @@ def seed_music():
     shell("rm -f %s-wal %s-shm" % (DB, DB))
     adb("push", local, DB, timeout=300)
     shell("chown %s %s; chmod 660 %s; restorecon %s" % (owner, DB, DB, DB))
-    log("music: %d music messages from the fixture peer put into the database" % len(MUSIC))
+    log("music: %d music messages from the fixture peer put into the database (%d MB pushed)" % (len(MUSIC), os.path.getsize(local) // 1048576))
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+HOST_LOGCAT = os.path.join(OUT, "music_host_logcat.txt")
+
+
+def run_raw(*cmd, timeout=30):
+    """A host command's return code, stdout and stderr (adb() drops the code and stderr, so an empty answer from a
+    device that is gone looks like an empty answer from one that is up)."""
+    try:
+        r = subprocess.run(list(cmd), capture_output=True, timeout=timeout)
+        return r.returncode, r.stdout.decode(errors="replace").strip(), r.stderr.decode(errors="replace").strip()
+    except Exception as e:  # noqa
+        return -1, "", str(e)
+
+
+def device_health(tag):
+    """Diagnostics only: whether the emulator, its adb connection and Android itself are still there, and the
+    runner's memory (the emulator process can be ended by the host, which leaves no trace on the device)."""
+    state = run_raw("adb", "get-state")
+    server = run_raw("adb", "shell", "pidof system_server")
+    boot = run_raw("adb", "shell", "getprop sys.boot_completed")
+    log("music health %s: get-state %s, system_server %r, boot_completed %r" % (tag, state, server[1], boot[1]))
+    log("music health %s: host memory %s" % (tag, run_raw("free", "-m")[1].replace("\n", " / ")))
+    log("music health %s: host disk %s; device data %s" % (tag, run_raw("df", "-h", "/", "/tmp", os.path.expanduser("~"))[1].replace("\n", " / "),
+                                                           run_raw("adb", "shell", "df -h /data")[1].replace("\n", " / ")))
+    log("music health %s: emulator processes %s" % (tag, run_raw("sh", "-c", "ps -eo pid,rss,etime,comm | grep -i -e qemu -e emulator | grep -v grep")[1].replace("\n", " / ")))
+    return server[1]
+
+
+def host_logcat_tail(lines=200):
+    try:
+        with open(HOST_LOGCAT, encoding="utf-8", errors="replace") as f:
+            tail = f.readlines()[-lines:]
+    except Exception as e:  # noqa
+        tail = ["(no host logcat: %s)" % e]
+    for line in tail:
+        log("music logcat: %s" % line.rstrip()[:300])
 
 
 def export_shot(name):
-    """The screen as a small JPEG, base64 in the log between markers (PNG when Pillow is missing)."""
+    """The screen as a small JPEG, base64 in the log between markers (PNG when Pillow is missing). None, with the
+    device's state, when no image came: a step that saw nothing is not a result."""
     import base64
     import io
     from ui import shot
     labels = shot(name)
-    data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+    rc, _, err = 0, "", ""
+    try:
+        r = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60)
+        data, rc, err = r.stdout, r.returncode, r.stderr.decode(errors="replace").strip()
+    except Exception as e:  # noqa
+        data, rc, err = b"", -1, str(e)
+    if not data:
+        log("music: no image for %s (screencap exit %s, %r)" % (name, rc, err[:300]))
+        device_health(name)
+        host_logcat_tail()
+        try:
+            log("music: kernel messages on the runner: %s" % run_raw("sh", "-c", "sudo -n dmesg 2>&1 | grep -i -e oom -e killed -e qemu | tail -15")[1].replace("\n", " / "))
+        except Exception:  # noqa
+            pass
+        return None
     kind = "png"
     try:
         from PIL import Image
@@ -486,8 +540,20 @@ def export_shot(name):
 
 
 def music_ui():
-    from ui import back, find, tap, tap_xy, wait, screen_size
+    """Diagnostic screenshots of the music bubble and player (no verdict). Returns True only when every step gave an
+    image, "not reached" when one did not."""
+    log("music: starting; system_server %r" % device_health("before seeding"))
     seed_music()
+    with open(HOST_LOGCAT, "w") as f:
+        stream = subprocess.Popen(["adb", "logcat", "-v", "threadtime"], stdout=f, stderr=subprocess.STDOUT)
+    try:
+        return music_steps()
+    finally:
+        stream.terminate()
+
+
+def music_steps():
+    from ui import back, find, tap, tap_xy, wait, screen_size
     start()
     if not wait(r"^(Search Chats|Search|New Message)$", 90):
         log("music: the chat list did not come; process %r" % pid())
@@ -495,17 +561,21 @@ def music_ui():
         for line in crashes()[:60]:
             log("music crash: %s" % line[:300])
         return None
-    dialog = wait(r"Upgrade Fixture Peer", 20)
-    export_shot("music_dialogs")
+    log("music: chat list on screen")
+    if export_shot("music_dialogs") is None:
+        return "not reached"
     w, h = screen_size()
+    dialog = wait(r"Upgrade Fixture Peer", 3)
     if dialog:
         tap(dialog)
     else:
         # The dialog cell draws its name itself, so the dump may not list it: it is the only (first) row.
         log("music: no node for the fixture peer's dialog; tapping the first row")
         tap_xy(w // 2, int(h * 0.205))
-    time.sleep(4)
+    time.sleep(3)
     labels = export_shot("music_chat")
+    if labels is None:
+        return "not reached"
     log("music chat labels: %s" % labels[:30])
     song = find(r"Gole Sangam")
     if song:
@@ -514,7 +584,8 @@ def music_ui():
         log("music: no node for the song; tapping where the last bubble's cover is")
         tap_xy(int(w * 0.12), int(h * 0.78))
     time.sleep(3)
-    export_shot("music_chat_playing")
+    if export_shot("music_chat_playing") is None:
+        return "not reached"
     bar = find(r"Gole Sangam|Ali Zand Vakili")
     top = [n for n in ([bar] if bar else []) if n.t < h * 0.3]
     if top:
@@ -523,12 +594,15 @@ def music_ui():
         tap_xy(w // 2, int(h * 0.135))
     time.sleep(3)
     labels = export_shot("music_player")
+    if labels is None:
+        return "not reached"
     log("music player labels: %s" % labels[:40])
     queue = find(r"^(Queue|صف پخش)$")
     if queue:
         tap(queue)
         time.sleep(2)
-        export_shot("music_queue_expanded")
+        if export_shot("music_queue_expanded") is None:
+            return "not reached"
     back()
     time.sleep(1)
     back()
