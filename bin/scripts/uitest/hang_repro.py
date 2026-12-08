@@ -257,7 +257,7 @@ def seed_account():
 
 def seed_database():
     """Cached users, a sentinel and bulk message rows in the database of the stopped app."""
-    shell("am force-stop %s" % PKG)
+    stop_for_files("seeding the database")
     tmp = tempfile.mkdtemp()
     local = os.path.join(tmp, "cache4.db")
     adb("pull", DB, local)
@@ -282,7 +282,24 @@ def seed_database():
     adb("push", local, DB, timeout=300)
     shell("chown %s %s; chmod 660 %s; restorecon %s" % (owner, DB, DB, DB))
     log("database at schema %d, %d bytes, with %d extra message rows" % (version, os.path.getsize(local), BULK_ROWS))
+    if pid():
+        log("seeding: the app's process %s was running while its database was replaced" % pid())
+    database_state("on the device after seeding")
     return version
+
+
+def stop_for_files(what):
+    """Stops the app and waits for its process to end before its files are replaced: a process that still has the
+    database open in WAL mode while cache4.db is swapped and its -wal removed can see a malformed file, and Telegram
+    then deletes the database (MessagesStorage.openDatabase), which no upgrade step did."""
+    shell("am force-stop %s" % PKG)
+    for _ in range(20):
+        if not pid():
+            return
+        time.sleep(0.5)
+    log("%s: the app's process %s did not end after force-stop; killing it" % (what, pid()))
+    shell("kill -9 %s" % pid())
+    time.sleep(1)
 
 
 def storage_evidence(tag):
@@ -414,7 +431,7 @@ MUSIC = [("Divooneh (Shahrzad)", "Mohsen Chavoshi", 274, 4613734, "Divooneh.mp3"
 
 
 def seed_music():
-    shell("am force-stop %s" % PKG)
+    stop_for_files("seeding the music messages")
     tmp = tempfile.mkdtemp()
     local = os.path.join(tmp, "cache4.db")
     adb("pull", DB, local)
