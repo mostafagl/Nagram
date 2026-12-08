@@ -900,4 +900,14 @@
     <string name="ParvaActivityTrackingOff">Contact change tracking is off: turn it on in Parvagram › Privacy.</string>
     <string name="ParvaActivityNotSelected">Changes are tracked only for chosen contacts, and this one isn\'t chosen.</string>
     <string name="ParvaActivityEmpty">No changes recorded for this contact yet.</string>
+    <!-- [Parva] photo archive and proxy cleanup: only strings_na/neko/nekox reach the app's localization -->
+    <string name="ContactPhotoResumeSaving">Resume saving new photos</string>
+    <string name="ContactPhotoStopSaving">Stop saving new photos</string>
+    <string name="ContactPhotoDeleteAllLocal">Delete all archived photos</string>
+    <string name="ContactPhotoDeleteOne">Delete this archived photo</string>
+    <string name="ContactPhotoDeleteOneAsk">Delete only this saved copy from this device?</string>
+    <string name="ContactPhotoDeleteFailed">Some selected photos could not be deleted. Try again.</string>
+    <string name="ContactPhotoOpenUnavailable">This archived photo is no longer available on this device.</string>
+    <string name="ParvaProxyCleanupNothingConfirmed">No configs were confirmed as unresponsive by both tests.</string>
+    <string name="ParvaProxyCleanupSkipped">Configs with inconclusive tests kept: %1$d</string>
 </resources>

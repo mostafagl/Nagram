@@ -946,4 +946,14 @@
     <string name="ParvaActivityTrackingOff">ردیابی تغییرات مخاطب خاموش است: آن را در پرواگرام › حریم خصوصی روشن کنید.</string>
     <string name="ParvaActivityNotSelected">تغییرات فقط برای مخاطبان انتخاب‌شده ثبت می‌شود و این مخاطب انتخاب نشده است.</string>
     <string name="ParvaActivityEmpty">هنوز تغییری برای این مخاطب ثبت نشده است.</string>
+    <!-- [Parva] photo archive and proxy cleanup: only strings_na/neko/nekox reach the app's localization -->
+    <string name="ContactPhotoResumeSaving">ادامه ثبت عکس های جدید</string>
+    <string name="ContactPhotoStopSaving">توقف ثبت عکس های جدید</string>
+    <string name="ContactPhotoDeleteAllLocal">حذف همه عکس های آرشیوشده</string>
+    <string name="ContactPhotoDeleteOne">حذف این عکس از آرشیو</string>
+    <string name="ContactPhotoDeleteOneAsk">فقط همین نسخه ذخیره شده از این دستگاه حذف شود؟</string>
+    <string name="ContactPhotoDeleteFailed">بعضی از عکس های انتخاب شده حذف نشدند. دوباره امتحان کنید</string>
+    <string name="ContactPhotoOpenUnavailable">این عکس آرشیوشده دیگر روی این دستگاه در دسترس نیست</string>
+    <string name="ParvaProxyCleanupNothingConfirmed">هیچ کانفیگی در دو تست معتبر به عنوان بدون پاسخ تایید نشد</string>
+    <string name="ParvaProxyCleanupSkipped">تعداد کانفیگ هایی که نتیجه تستشان نامشخص بود و دست نخورده ماندند: %1$d</string>
 </resources>
