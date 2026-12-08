@@ -88,7 +88,8 @@ public final class LocalLastSeen {
         }
         final ActivityHistory.Entry entry = new ActivityHistory.Entry(online ? ActivityHistory.ONLINE : ActivityHistory.OFFLINE, System.currentTimeMillis(), Math.max(0, serverTime));
         final String k = key(account, userId);
-        if (ActivityHistory.isRepeat(lastEntries.get(k), entry)) {
+        final int now = org.telegram.tgnet.ConnectionsManager.getInstance(account).getCurrentTime();
+        if (!ActivityHistory.isNews(lastEntries.get(k), entry, now)) {
             return; // the same status again (user objects come with most responses): no disk work
         }
         final java.io.File file = historyFile(account, userId);
@@ -98,7 +99,7 @@ public final class LocalLastSeen {
                 last = ActivityHistory.last(file);
                 if (last != null) lastEntries.put(k, last);
             }
-            if (!ActivityHistory.isRepeat(last, entry) && ActivityHistory.append(file, entry)) {
+            if (ActivityHistory.isNews(last, entry, now) && ActivityHistory.append(file, entry)) {
                 lastEntries.put(k, entry);
             }
         });

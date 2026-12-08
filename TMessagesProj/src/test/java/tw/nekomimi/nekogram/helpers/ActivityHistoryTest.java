@@ -111,4 +111,22 @@ public class ActivityHistoryTest {
         assertTrue(ActivityHistory.read(a).isEmpty());
         assertEquals("other contacts keep theirs", 1, ActivityHistory.read(b).size());
     }
+
+    @Test
+    public void lateStatusesAreNotNews() {
+        final int now = 10_000;
+        // an online that already expired (a late response) is not "online now"
+        assertFalse(ActivityHistory.isNews(null, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1L, now - 1), now));
+        assertTrue(ActivityHistory.isNews(null, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1L, now + 300), now));
+        // an offline older than the newest recorded offline
+        final ActivityHistory.Entry offline = new ActivityHistory.Entry(ActivityHistory.OFFLINE, 5L, 9_000);
+        assertFalse(ActivityHistory.isNews(offline, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 6L, 8_000), now));
+        assertTrue(ActivityHistory.isNews(offline, new ActivityHistory.Entry(ActivityHistory.ONLINE, 6L, now + 300), now));
+        // an offline from before a recorded online began; the one ending that online is news
+        final ActivityHistory.Entry online = new ActivityHistory.Entry(ActivityHistory.ONLINE, 7L, now + 300);
+        assertFalse(ActivityHistory.isNews(online, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 8L, 9_000), now));
+        assertTrue(ActivityHistory.isNews(online, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 8L, now + 100), now));
+        // the first status of a contact, offline at any time, is what Telegram says: news
+        assertTrue(ActivityHistory.isNews(null, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 9L, 1_000), now));
+    }
 }

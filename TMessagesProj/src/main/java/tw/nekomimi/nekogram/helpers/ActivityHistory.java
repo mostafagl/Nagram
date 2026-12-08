@@ -93,6 +93,25 @@ public final class ActivityHistory {
         return e.observedMs - sessionEnd < SAME_SESSION_MS;
     }
 
+    /** An offline whose last-online time is this much before a recorded online's expiry happened before that online. */
+    static final int STALE_OFFLINE_SEC = 10 * 60;
+
+    /**
+     * Whether {@code e} adds something after {@code last}, at server time {@code nowServerSec}: an online that has
+     * already expired is not "online now", an offline older than the newest recorded state is not news, and a
+     * repeat is skipped. A status object can reach the client after it was current (in a late response), so this
+     * keeps the history to what is newer than what it already holds.
+     */
+    public static boolean isNews(Entry last, Entry e, int nowServerSec) {
+        if (e.type == ONLINE) {
+            if (e.serverTime > 0 && nowServerSec > 0 && e.serverTime <= nowServerSec) return false;
+        } else if (last != null && e.serverTime > 0) {
+            if (last.type == OFFLINE && last.serverTime > 0 && e.serverTime < last.serverTime) return false;
+            if (last.type == ONLINE && last.serverTime > 0 && e.serverTime < last.serverTime - STALE_OFFLINE_SEC) return false;
+        }
+        return !isRepeat(last, e);
+    }
+
     /** The newest entry, or null. */
     static Entry last(File file) {
         final List<Entry> all = readAll(file);
