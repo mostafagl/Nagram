@@ -237,6 +237,10 @@ public class NekoConfig {
     public static ConfigItem enhancedFileLoader = addConfig("enhancedFileLoader", configTypeBool, false);
     // [Parva] off: a download that ran out of retries stops, as in Telegram (see DownloadAutoResume)
     public static ConfigItem autoResumeDownloads = addConfig("ParvaAutoResumeDownloads", configTypeBool, false);
+    /** [Parva] Music: Telegram's own bubble and player instead of Parvagram's (transfer line, bitrate, equalizer). */
+    public static ConfigItem musicTelegramDefault = addConfig("ParvaMusicTelegramDefault", configTypeBool, false);
+    /** [Parva] Music bubble: amount, percent and speed while it downloads / uploads; size and bitrate otherwise. */
+    public static ConfigItem musicTransferInfo = addConfig("ParvaMusicTransferInfo", configTypeBool, true);
     public static ConfigItem useOSMDroidMap = addConfig("useOSMDroidMap", configTypeBool, false);
     public static ConfigItem mapDriftingFixForGoogleMaps = addConfig("mapDriftingFixForGoogleMaps", configTypeBool, true);
 

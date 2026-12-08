@@ -963,4 +963,8 @@
     <string name="ParvaClearEverything">همهٔ موارد بالا</string>
     <string name="ParvaClearOnlineHistoryAsk">تاریخچهٔ آنلاین/آفلاین ثبت‌شدهٔ همهٔ مخاطبین این حساب پاک شود؟</string>
     <string name="ParvaClearEverythingAsk">فهرست تغییرات، عکس‌های آرشیوشده و تاریخچهٔ آنلاین این حساب پاک شود؟ چیزی در خود تلگرام پاک نمی‌شود.</string>
+    <string name="ParvaMusicTelegramDefault">نمای پیش‌فرض تلگرام برای موسیقی</string>
+    <string name="ParvaMusicTelegramDefaultInfo">پیام‌های موسیقی و پخش‌کننده دقیقاً مثل تلگرام نمایش داده شوند، بدون جزئیات دانلود، بیت‌ریت و اکولایزر پرواگرام.</string>
+    <string name="ParvaMusicTransferInfo">جزئیات دانلود و آپلود موسیقی</string>
+    <string name="ParvaMusicTransferInfoInfo">هنگام دانلود یا آپلود آهنگ، مقدار انجام‌شده، درصد و سرعت نمایش داده شود؛ در غیر این صورت حجم و بیت‌ریت.</string>
 </resources>

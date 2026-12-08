@@ -15714,6 +15714,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public void onProgressDownload(String fileName, long downloadedSize, long totalSize) {
         float progress = totalSize == 0 ? 0 : Math.min(1f, downloadedSize / (float) totalSize);
         currentMessageObject.loadedFileSize = downloadedSize;
+        if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
+            ensureAudio().onTransferProgress(fileName, downloadedSize, totalSize); // [Parva] display only
+        }
         createLoadingProgressLayout(downloadedSize, totalSize);
         if (drawVideoImageButton) {
             videoRadialProgress.setProgress(progress, true);
@@ -15748,6 +15751,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public void onProgressUpload(String fileName, long uploadedSize, long totalSize, boolean isEncrypted) {
         float progress = totalSize == 0 ? 0 : Math.min(1f, uploadedSize / (float) totalSize);
         currentMessageObject.loadedFileSize = uploadedSize;
+        if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
+            ensureAudio().onTransferProgress(fileName, uploadedSize, totalSize); // [Parva] display only
+        }
         radialProgress.setProgress(progress, true);
         if (uploadedSize == totalSize && (currentPosition != null || currentMessageObject.isPaid())) {
             boolean sending = SendMessagesHelper.getInstance(currentAccount).isSendingMessage(currentMessageObject.getId());
@@ -24331,6 +24337,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             phoneCall = new ChatMessagePhoneCall(this);
         }
         return phoneCall;
+    }
+
+    /** [Parva] The music file is downloading or uploading (its cancel button, or the mini one while streaming). */
+    boolean isMusicTransferring() {
+        return buttonState == 4 || hasMiniProgress != 0 && miniButtonState == 1;
     }
 
     ChatMessageAudio ensureAudio() {

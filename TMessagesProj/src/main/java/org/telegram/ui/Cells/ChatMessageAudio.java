@@ -252,10 +252,12 @@ class ChatMessageAudio {
             canvas.restore();
         }
 
-        canvas.save();
-        canvas.translate(tx + cell.timeAudioX, dp(57) + cell.namesOffset + cell.getMediaOffsetY());
-        cell.durationLayout.draw(canvas);
-        canvas.restore();
+        if (!parvaMusicLine(canvas, tx)) {
+            canvas.save();
+            canvas.translate(tx + cell.timeAudioX, dp(57) + cell.namesOffset + cell.getMediaOffsetY());
+            cell.durationLayout.draw(canvas);
+            canvas.restore();
+        }
 
         if (cell.shouldDrawMenuDrawable()) {
             Drawable menuDrawable;
@@ -273,6 +275,116 @@ class ChatMessageAudio {
                 menuDrawable.setAlpha(255);
             }
         }
+    }
+
+    // [Parva] Music bubble details (off with "Telegram's default music view"): the line under the title shows the
+    // transfer (amount, percent, speed) with a thin progress bar, or the size and bitrate when idle, and small
+    // equalizer bars while it plays. Display only, from the progress FileLoader reports; Telegram's layout is kept
+    // (grouped music and link previews stay exactly Telegram's).
+    private static final android.graphics.Paint parvaBarPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.RectF parvaRect = new android.graphics.RectF();
+    private final tw.nekomimi.nekogram.helpers.MusicTransferInfo.SpeedMeter parvaSpeed = new tw.nekomimi.nekogram.helpers.MusicTransferInfo.SpeedMeter();
+    private MessageObject parvaTransferMessage;
+    private long parvaDone, parvaTotal;
+    private StaticLayout parvaLineLayout;
+    private String parvaLineText;
+
+    private boolean parvaEnabled() {
+        return !tw.nekomimi.nekogram.NekoConfig.musicTelegramDefault.Bool() && cell.currentPosition == null && !cell.hasLinkPreview
+                && cell.currentMessageObject != null && cell.documentAttach != null;
+    }
+
+    void onTransferProgress(String fileName, long done, long total) {
+        parvaTransferMessage = cell.currentMessageObject;
+        parvaDone = done;
+        parvaTotal = total;
+        parvaSpeed.update(fileName, done, android.os.SystemClock.elapsedRealtime());
+    }
+
+    /** Draws the details line in place of Telegram's duration line; false: draw Telegram's. */
+    private boolean parvaMusicLine(Canvas canvas, float tx) {
+        if (!parvaEnabled() || cell.durationLayout == null) return false;
+        final MessageObject message = cell.currentMessageObject;
+        final boolean playing = MediaController.getInstance().isPlayingMessage(message);
+        final boolean transferring = cell.isMusicTransferring();
+        final float lineY = dp(57) + cell.namesOffset + cell.getMediaOffsetY();
+        final int barColor = cell.getThemedColor(message.isOutOwner() ? Theme.key_chat_outAudioSeekbarFill : Theme.key_chat_inAudioSeekbarFill);
+        final int trackColor = cell.getThemedColor(message.isOutOwner() ? Theme.key_chat_outAudioSeekbar : Theme.key_chat_inAudioSeekbar);
+        final float left = tx + cell.timeAudioX;
+        final float right = tx + cell.seekBarX + cell.seekBar.getWidth();
+
+        String[] lines = null;
+        float fraction = -1;
+        if (tw.nekomimi.nekogram.NekoConfig.musicTransferInfo.Bool()) {
+            if (transferring) {
+                final boolean ours = parvaTransferMessage == message && parvaTotal > 0;
+                final long total = ours ? parvaTotal : cell.documentAttach.size;
+                final long done = ours ? parvaDone : message.loadedFileSize;
+                if (total > 0) {
+                    lines = tw.nekomimi.nekogram.helpers.MusicTransferInfo.transferLines(done, total,
+                            ours ? parvaSpeed.current(android.os.SystemClock.elapsedRealtime()) : 0);
+                    fraction = Math.min(1f, done / (float) total);
+                }
+            } else if (!playing) {
+                final double duration = message.getDuration();
+                lines = tw.nekomimi.nekogram.helpers.MusicTransferInfo.idleLines(AndroidUtilities.formatShortDuration((int) duration),
+                        cell.documentAttach.size, tw.nekomimi.nekogram.helpers.MusicTransferInfo.kbps(cell.documentAttach.size, duration));
+            }
+        }
+
+        boolean drewLine = false;
+        if (lines != null) {
+            final float avail = cell.backgroundWidth - dp(67) - cell.timeWidth - dp(22);
+            String text = lines[lines.length - 1];
+            for (String line : lines) {
+                if (Theme.chat_audioTimePaint.measureText(line) <= avail) {
+                    text = line;
+                    break;
+                }
+            }
+            if (parvaLineLayout == null || !text.equals(parvaLineText)) {
+                parvaLineText = text;
+                parvaLineLayout = new StaticLayout(text, Theme.chat_audioTimePaint, (int) Math.ceil(Theme.chat_audioTimePaint.measureText(text)),
+                        android.text.Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+            }
+            canvas.save();
+            canvas.translate(left, lineY);
+            parvaLineLayout.draw(canvas);
+            canvas.restore();
+            drewLine = true;
+        }
+
+        // thin transfer bar between the performer and the line, while the seek bar is not shown
+        if (fraction >= 0 && toSeekBarProgress < 1f && right > left) {
+            final float y = lineY - dp(4.5f);
+            final int alpha = (int) (255 * (1f - toSeekBarProgress));
+            parvaBarPaint.setColor(trackColor);
+            parvaBarPaint.setAlpha(Math.min(alpha, android.graphics.Color.alpha(trackColor)));
+            parvaRect.set(left, y, right, y + dp(2.5f));
+            canvas.drawRoundRect(parvaRect, dp(1.25f), dp(1.25f), parvaBarPaint);
+            parvaBarPaint.setColor(barColor);
+            parvaBarPaint.setAlpha(Math.min(alpha, android.graphics.Color.alpha(barColor)));
+            parvaRect.set(left, y, left + (right - left) * fraction, y + dp(2.5f));
+            canvas.drawRoundRect(parvaRect, dp(1.25f), dp(1.25f), parvaBarPaint);
+        }
+
+        // small equalizer bars after the time while it plays
+        if (playing && !MediaController.getInstance().isMessagePaused() && !drewLine) {
+            final float x = left + cell.durationLayout.getLineWidth(0) + dp(8);
+            final float bubbleRight = tx + cell.buttonX - dp(14) + cell.backgroundWidth;
+            if (x + dp(12) < bubbleRight - cell.timeWidth - dp(28)) { // clear of the message time
+                parvaBarPaint.setColor(barColor);
+                final long t = android.os.SystemClock.elapsedRealtime();
+                final float baseY = lineY + dp(12);
+                for (int i = 0; i < 3; i++) {
+                    final float h = dp(3) + dp(7) * (0.5f + 0.5f * (float) Math.sin(t / (140.0 + 45 * i) + i * 1.7));
+                    parvaRect.set(x + i * dp(4.5f), baseY - h, x + i * dp(4.5f) + dp(2.5f), baseY);
+                    canvas.drawRoundRect(parvaRect, dp(1.25f), dp(1.25f), parvaBarPaint);
+                }
+                cell.postInvalidateDelayed(60);
+            }
+        }
+        return drewLine;
     }
 
     void drawTranscribeButton(Canvas canvas, float transcribeAlpha, float playingRoundAlpha, int seekBarX) {

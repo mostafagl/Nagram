@@ -917,4 +917,8 @@
     <string name="ParvaClearEverything">All of the above</string>
     <string name="ParvaClearOnlineHistoryAsk">Delete the recorded online / offline history of all contacts on this account?</string>
     <string name="ParvaClearEverythingAsk">Delete the changes log, the archived photos and the online history of this account? Telegram itself is not affected.</string>
+    <string name="ParvaMusicTelegramDefault">Telegram\'s default music view</string>
+    <string name="ParvaMusicTelegramDefaultInfo">Show music messages and the player exactly as in Telegram, without Parvagram\'s transfer details, bitrate and equalizer.</string>
+    <string name="ParvaMusicTransferInfo">Music download and upload details</string>
+    <string name="ParvaMusicTransferInfoInfo">While a song downloads or uploads, show how much is done, the percent and the speed; otherwise its size and bitrate.</string>
 </resources>
