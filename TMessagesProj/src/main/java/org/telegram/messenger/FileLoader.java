@@ -1056,7 +1056,7 @@ public class FileLoader extends BaseController {
             public void didFailedLoadingFile(FileLoadOperation operation, int reason) {
                 // [Parva] "Resume stopped downloads": a download that ran out of retries is loaded again after a short
                 // wait, as a second tap would, instead of stopping. Off: Telegram's behaviour below.
-                final long resumeIn = stream == null && cacheType != 10 && NekoConfig.autoResumeDownloads.Bool()
+                final long resumeIn = !operation.hasStreams() && cacheType != 10 && NekoConfig.autoResumeDownloads.Bool()
                         ? autoResume.onStopped(fileName, reason, operation.getDownloadedBytes()) : 0;
                 if (resumeIn > 0) {
                     final Runnable resume = () -> loadFileInternal(document, secureDocument, webDocument, requestedLocation, imageLocation,
