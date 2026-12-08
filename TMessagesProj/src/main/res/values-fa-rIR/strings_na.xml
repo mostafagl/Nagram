@@ -979,6 +979,8 @@
     <string name="ParvaPlayerSleepIn">توقف تا %1$d دقیقه</string>
     <string name="ParvaPlayerSleepOff">خاموش کردن تایمر</string>
     <string name="ParvaPlayerMinutes">%1$d دقیقه</string>
+    <string name="ParvaPlayerSleepEndOfTrack">پایان همین آهنگ</string>
+    <string name="ParvaPlayerSleepAtEnd">توقف بعد از این آهنگ</string>
     <string name="ParvaPlayerGoToMessage">رفتن به پیام</string>
     <string name="ParvaPlayerQueue">صف پخش</string>
     <string name="ParvaPlayerQueueCount">%1$d آهنگ از این گفتگو</string>

@@ -1,7 +1,9 @@
 package tw.nekomimi.nekogram.helpers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -50,5 +52,13 @@ public class MusicBubbleStateTest {
         assertEquals(-1f, MusicBubbleState.fraction(10, 0), 0f);
         assertEquals(0.5f, MusicBubbleState.fraction(50, 100), 0f);
         assertEquals(1f, MusicBubbleState.fraction(150, 100), 0f);
+    }
+
+    @Test
+    public void sleepAtEndOfTrack() {
+        assertFalse("not armed", MusicBubbleState.endOfTrackReached(0, 0, 5, 7));
+        assertFalse("the armed track restarting (repeat one) is not its end", MusicBubbleState.endOfTrackReached(5, 7, 5, 7));
+        assertTrue("next track in the same chat", MusicBubbleState.endOfTrackReached(5, 7, 5, 8));
+        assertTrue("same message id in another chat", MusicBubbleState.endOfTrackReached(5, 7, 6, 7));
     }
 }

@@ -94,6 +94,14 @@ public final class MusicBubbleState {
         return null;
     }
 
+    /**
+     * Sleep timer "at the end of this track": whether the track that just started means the armed one ended.
+     * A different message (next, previous or a new pick) does; the same message again (repeat one) does not.
+     */
+    public static boolean endOfTrackReached(long armedDialog, int armedId, long dialog, int id) {
+        return armedId != 0 && (dialog != armedDialog || id != armedId);
+    }
+
     /** Fraction 0..1 of a transfer, -1 when there is none to show. */
     public static float fraction(long done, long total) {
         if (total <= 0 || done < 0) return -1;

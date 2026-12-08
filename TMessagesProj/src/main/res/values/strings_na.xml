@@ -933,6 +933,8 @@
     <string name="ParvaPlayerSleepIn">Pause in %1$d min</string>
     <string name="ParvaPlayerSleepOff">Turn off the timer</string>
     <string name="ParvaPlayerMinutes">%1$d minutes</string>
+    <string name="ParvaPlayerSleepEndOfTrack">End of this track</string>
+    <string name="ParvaPlayerSleepAtEnd">Pause after this track</string>
     <string name="ParvaPlayerGoToMessage">Go to message</string>
     <string name="ParvaPlayerQueue">Queue</string>
     <string name="ParvaPlayerQueueCount">%1$d songs from this chat</string>

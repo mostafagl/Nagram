@@ -524,8 +524,10 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         final float speed = MediaController.getInstance().getPlaybackSpeed(true);
         speedPill.setText(LocaleController.formatString(R.string.ParvaPlayerSpeed, String.format(Locale.US, "%s×", trim(speed))));
         final long left = SleepTimer.remainingMinutes();
-        timerPill.setText("⏾ " + (left > 0 ? LocaleController.formatString(R.string.ParvaPlayerSleepIn, (int) left) : LocaleController.getString(R.string.ParvaPlayerSleepTimer)));
-        timerPill.setTextColor(left > 0 ? ACCENT_TEXT : 0xfff1e6ef);
+        final boolean atEnd = SleepTimer.atEndOfTrack();
+        timerPill.setText("⏾ " + (atEnd ? LocaleController.getString(R.string.ParvaPlayerSleepAtEnd)
+                : left > 0 ? LocaleController.formatString(R.string.ParvaPlayerSleepIn, (int) left) : LocaleController.getString(R.string.ParvaPlayerSleepTimer)));
+        timerPill.setTextColor(atEnd || left > 0 ? ACCENT_TEXT : 0xfff1e6ef);
     }
 
     private static String trim(float speed) {
@@ -632,7 +634,11 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
                 updateControls();
             });
         }
-        if (SleepTimer.remainingMinutes() > 0) {
+        options.add(R.drawable.msg_timer, LocaleController.getString(R.string.ParvaPlayerSleepEndOfTrack), () -> {
+            SleepTimer.startAtEndOfTrack();
+            updateControls();
+        });
+        if (SleepTimer.remainingMinutes() > 0 || SleepTimer.atEndOfTrack()) {
             options.add(R.drawable.msg_cancel, LocaleController.getString(R.string.ParvaPlayerSleepOff), () -> {
                 SleepTimer.cancel();
                 updateControls();
@@ -875,32 +881,85 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
 
     // ------------------------------------------------------------------------------------------------------ sleep timer
 
-    /** Pauses playback after the chosen time; kept while the sheet is closed, cleared when it fires. */
-    static final class SleepTimer {
+    /**
+     * Pauses playback after the chosen time, or when the track playing now ends; kept while the sheet is closed,
+     * cleared when it fires. The end of the track is seen as the next track starting (MediaController moves on by
+     * itself) or the playlist ending; the timer only pauses what MediaController plays, it never stops a download.
+     */
+    static final class SleepTimer implements NotificationCenter.NotificationCenterDelegate {
+        private static final SleepTimer observer = new SleepTimer();
         private static long endsAt;
+        private static int armedAccount = -1;
+        private static long armedDialog;
+        private static int armedId;
         private static final Runnable fire = () -> {
             endsAt = 0;
+            pausePlaying();
+        };
+
+        private static void pausePlaying() {
             final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
             if (playing != null && !MediaController.getInstance().isMessagePaused()) {
                 MediaController.getInstance().pauseMessage(playing);
             }
-        };
+        }
 
         static void start(int minutes) {
-            AndroidUtilities.cancelRunOnUIThread(fire);
+            cancel();
             endsAt = SystemClock.elapsedRealtime() + minutes * 60_000L;
             AndroidUtilities.runOnUIThread(fire, minutes * 60_000L);
+        }
+
+        static void startAtEndOfTrack() {
+            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+            cancel();
+            if (playing == null) return;
+            armedAccount = playing.currentAccount;
+            armedDialog = playing.getDialogId();
+            armedId = playing.getId();
+            NotificationCenter.getInstance(armedAccount).addObserver(observer, NotificationCenter.messagePlayingDidStart);
+            NotificationCenter.getInstance(armedAccount).addObserver(observer, NotificationCenter.messagePlayingDidReset);
         }
 
         static void cancel() {
             AndroidUtilities.cancelRunOnUIThread(fire);
             endsAt = 0;
+            disarm();
+        }
+
+        private static void disarm() {
+            if (armedAccount >= 0) {
+                NotificationCenter.getInstance(armedAccount).removeObserver(observer, NotificationCenter.messagePlayingDidStart);
+                NotificationCenter.getInstance(armedAccount).removeObserver(observer, NotificationCenter.messagePlayingDidReset);
+            }
+            armedAccount = -1;
+            armedDialog = 0;
+            armedId = 0;
+        }
+
+        static boolean atEndOfTrack() {
+            return armedId != 0;
         }
 
         static long remainingMinutes() {
             if (endsAt == 0) return 0;
             final long left = endsAt - SystemClock.elapsedRealtime();
             return left <= 0 ? 0 : (left + 59_999) / 60_000;
+        }
+
+        @Override
+        public void didReceivedNotification(int id, int account, Object... args) {
+            if (id == NotificationCenter.messagePlayingDidReset) {
+                // the playlist ended or playback was closed: nothing is left to pause
+                if (MediaController.getInstance().getPlayingMessageObject() == null) disarm();
+            } else if (id == NotificationCenter.messagePlayingDidStart && args.length > 0 && args[0] instanceof MessageObject) {
+                final MessageObject started = (MessageObject) args[0];
+                if (MusicBubbleState.endOfTrackReached(armedDialog, armedId, started.getDialogId(), started.getId())) {
+                    disarm();
+                    // after MediaController finished starting it, like a tap on pause
+                    AndroidUtilities.runOnUIThread(SleepTimer::pausePlaying);
+                }
+            }
         }
     }
 
