@@ -285,6 +285,35 @@ def seed_database():
     return version
 
 
+def storage_evidence(tag):
+    """Diagnostics only (no verdict): free space and what the app logged about its database since the last start, so a
+    database that is not kept can be traced to the start that dropped it."""
+    log("--- storage %s: %s" % (tag, " ".join(shell("df -k /data | tail -1").split()[1:4])))
+    pattern = r"malformed|db version|create new database|Database restored|SQLite|database|ENOSPC|No space|MessagesStorage"
+    lines = [l for l in shell("logcat -d -v brief", timeout=60).splitlines() if re.search(pattern, l, re.I)
+             and "uiautomator" not in l]
+    logs_dir = "/sdcard/Android/data/%s/files/logs" % PKG
+    for name in [n for n in shell("ls %s 2>/dev/null" % logs_dir).split() if n.endswith(".txt")][-3:]:
+        lines += ["%s: %s" % (name, l) for l in shell("cat %s/%s" % (logs_dir, name), timeout=60).splitlines()
+                  if re.search(pattern, l, re.I)]
+    for line in lines[-40:]:
+        log("storage %s: %s" % (tag, line[:300]))
+
+
+def database_state(tag):
+    """The seeded rows and sentinel as they are now (diagnostics only: logged, no verdict)."""
+    tmp = tempfile.mkdtemp()
+    local = os.path.join(tmp, "cache4.db")
+    adb("pull", DB, local)
+    for side in ("-wal", "-shm"):
+        adb("pull", DB + side, local + side)
+    with sqlite3.connect(local) as db:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        rows = db.execute("SELECT COUNT(*) FROM messages_v2 WHERE uid = ?", (BULK_UID,)).fetchone()[0]
+        sentinel = db.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'parva_upgrade_test_sentinel'").fetchone()[0]
+    log("DATABASE %s (diagnostic): schema %d, extra rows %d, sentinel %d" % (tag, version, rows, sentinel))
+
+
 def database_after(tag):
     shell("am force-stop %s" % PKG)
     tmp = tempfile.mkdtemp()
@@ -397,6 +426,8 @@ def main():
         log("SETUP FAILED: the old version itself did not reach the chat list with %s (%s)" % (variant, base))
         sys.exit(2)
     shell("am force-stop %s" % PKG)
+    storage_evidence("old_version_with_%s" % variant)
+    database_state("before the upgrade")
     if variant == "engine":
         # As saved from the server config (the old version does not know the key, so it is set after its last run).
         edit_prefs("mainconfig.xml", {"android_mtproto_engine": True})
@@ -408,6 +439,9 @@ def main():
         install(apk, clean=False)
         start()
         a = observe("%s_%s_first_start" % (variant, name), 150)
+        shell("am force-stop %s" % PKG)
+        storage_evidence("%s_%s_first_start" % (variant, name))
+        database_state("after the first start of %s" % name)
         start()
         b = observe("%s_%s_after_full_stop" % (variant, name), 120)
         kept = database_after("%s_%s" % (variant, name)) if "chat_list" in (a, b) else None
