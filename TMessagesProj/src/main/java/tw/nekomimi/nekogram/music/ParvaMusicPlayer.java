@@ -271,7 +271,7 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         shuffleButton.setOnClickListener(v -> {
             MediaController.getInstance().setPlaybackOrderType(SharedConfig.shuffleMusic ? 0 : 2);
             updateControls();
-            this.queue.update(); // qualified: the field is assigned further down this constructor
+            updateQueue();
         });
         prevButton.setOnClickListener(v -> MediaController.getInstance().playPreviousMessage());
         nextButton.setOnClickListener(v -> MediaController.getInstance().playNextMessage());
@@ -507,6 +507,11 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         });
         colorAnimator.setDuration(350);
         colorAnimator.start();
+    }
+
+    /** For listeners created in the constructor before {@link #queue} is assigned (javac definite assignment). */
+    private void updateQueue() {
+        if (queue != null) queue.update();
     }
 
     private void updateControls() {
