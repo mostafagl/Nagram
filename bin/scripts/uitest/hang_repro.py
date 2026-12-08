@@ -477,15 +477,17 @@ def music_ui():
         return None
     dialog = wait(r"Upgrade Fixture Peer", 20)
     export_shot("music_dialogs")
-    if not dialog:
-        log("music: the fixture peer's dialog is not in the list")
-        return None
-    tap(dialog)
+    w, h = screen_size()
+    if dialog:
+        tap(dialog)
+    else:
+        # The dialog cell draws its name itself, so the dump may not list it: it is the only (first) row.
+        log("music: no node for the fixture peer's dialog; tapping the first row")
+        tap_xy(w // 2, int(h * 0.205))
     time.sleep(4)
     labels = export_shot("music_chat")
     log("music chat labels: %s" % labels[:30])
     song = find(r"Gole Sangam")
-    w, h = screen_size()
     if song:
         tap_xy(song.l + int(0.12 * (song.r - song.l)), song.t + int(0.3 * (song.b - song.t)))
     else:
