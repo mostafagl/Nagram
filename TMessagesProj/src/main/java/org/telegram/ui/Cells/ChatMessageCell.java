@@ -24340,6 +24340,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     /** [Parva] The music file is downloading or uploading (its cancel button, or the mini one while streaming). */
+    int getHasMiniProgress() {
+        return hasMiniProgress;
+    }
+
     boolean isMusicTransferring() {
         return buttonState == 4 || hasMiniProgress != 0 && miniButtonState == 1;
     }

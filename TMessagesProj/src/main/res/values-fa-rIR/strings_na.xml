@@ -968,5 +968,8 @@
     <string name="ParvaMusicTransferInfo">جزئیات دانلود و آپلود موسیقی</string>
     <string name="ParvaMusicTransferInfoInfo">هنگام دانلود یا آپلود آهنگ، مقدار انجام‌شده، درصد و سرعت نمایش داده شود؛ در غیر این صورت حجم و بیت‌ریت.</string>
     <string name="ParvaMusicDownloading">در حال دانلود %1$s</string>
+    <string name="ParvaMusicStateDownload">دانلود %1$s</string>
+    <string name="ParvaMusicStateUpload">در حال ارسال %1$s</string>
+    <string name="ParvaMusicStateStopped">توقف در %1$s</string>
     <string name="ParvaMusicDownloadQueue">دانلود صف پخش (%1$d)</string>
 </resources>
