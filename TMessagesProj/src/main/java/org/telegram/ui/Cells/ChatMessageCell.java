@@ -10024,6 +10024,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 totalHeight = photoHeight + dp(14) + namesOffset + additionHeight;
                 parvaTimeChipLeft = Float.NaN; // measured again where the time chip is drawn
+                parvaTimeChipWaited = false;
                 if (parvaRoundLayout(messageObject)) {
                     // [Parva] a chip row below the circle: the duration and time chips follow layoutHeight down into it
                     totalHeight += dp(tw.nekomimi.nekogram.helpers.ParvaRedesign.ROUND_ROW_DP);
@@ -13946,6 +13947,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private final RectF parvaSaveChipRect = new RectF();
     private boolean parvaSaveChipVisible, parvaSaveChipPressed;
     private float parvaTimeChipLeft = Float.NaN;
+    private boolean parvaTimeChipWaited;
+    private Drawable parvaMuteIcon, parvaSaveIcon;
     private StaticLayout parvaMutedLayout, parvaSaveLayout, parvaTransferLayout;
     private String parvaTransferText;
     private static TextPaint parvaChipPaint, parvaChipBoldPaint;
@@ -14004,7 +14007,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             Theme.chat_docBackPaint.setColor(0x8c000000);
             Theme.chat_docBackPaint.setAlpha((int) (0x8c * alpha));
             canvas.drawRoundRect(AndroidUtilities.rectTmp, h / 2f, h / 2f, Theme.chat_docBackPaint);
-            final Drawable mute = getContext().getResources().getDrawable(R.drawable.media_mute).mutate();
+            if (parvaMuteIcon == null) {
+                parvaMuteIcon = getContext().getResources().getDrawable(R.drawable.media_mute).mutate();
+            }
+            final Drawable mute = parvaMuteIcon;
             mute.setColorFilter(new android.graphics.PorterDuffColorFilter(0xffffffff, android.graphics.PorterDuff.Mode.SRC_IN));
             mute.setAlpha((int) (255 * alpha));
             mute.setBounds((int) (left + pad), (int) (top + (h - icon) / 2f), (int) (left + pad + icon), (int) (top + (h + icon) / 2f));
@@ -14065,7 +14071,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return;
         }
         if (Float.isNaN(parvaTimeChipLeft)) {
-            invalidate();
+            // the time chip is drawn after this one: one more frame places the chip; never wait more than once,
+            // so a message whose time is not drawn does not redraw forever
+            if (!parvaTimeChipWaited) {
+                parvaTimeChipWaited = true;
+                invalidate();
+            }
             return;
         }
         parvaChipPaints();
@@ -14092,7 +14103,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         canvas.translate(left + pad, parvaSaveChipRect.centerY() - parvaSaveLayout.getHeight() / 2f);
         parvaSaveLayout.draw(canvas);
         canvas.restore();
-        final Drawable download = getContext().getResources().getDrawable(R.drawable.msg_download).mutate();
+        if (parvaSaveIcon == null) {
+            parvaSaveIcon = getContext().getResources().getDrawable(R.drawable.msg_download).mutate();
+        }
+        final Drawable download = parvaSaveIcon;
         download.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
         download.setAlpha((int) (255 * timeAlpha));
         final float ix = left + pad + parvaSaveLayout.getWidth() + dp(4);
