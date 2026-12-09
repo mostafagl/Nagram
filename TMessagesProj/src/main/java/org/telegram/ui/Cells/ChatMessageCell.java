@@ -12989,6 +12989,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.drawArc(rect, -90, 360 * audioProgress, false, Theme.chat_radialProgressPaint);
             Theme.chat_radialProgressPaint.setAlpha((int) (paintAlpha * roundSeekbarOutAlpha));
             canvas.drawArc(rect, -90, 360 * roundSeekbarOutProgress, false, Theme.chat_radialProgressPaint);
+        } else if (tw.nekomimi.nekogram.helpers.ParvaRedesign.roundRing(tw.nekomimi.nekogram.NekoConfig.parvaRedesign(), hasLinkPreview)) {
+            // [Parva] gradient ring with a fading tail and a glowing head; pause and seek stay Telegram's
+            final float ringAlpha = roundProgressAlpha * (!hasLinkPreview ? 1f - getVideoTranscriptionProgress() : 1f);
+            final boolean running = MediaController.getInstance().isPlayingMessage(currentMessageObject) && !MediaController.getInstance().isMessagePaused();
+            if (tw.nekomimi.nekogram.ui.ParvaMediaDraw.drawRoundRing(canvas, rect, audioProgress, ringAlpha, getThemedColor(Theme.key_chat_inAudioSeekbarFill), running)) {
+                invalidate();
+            }
         } else {
             canvas.drawArc(rect, -90, 360 * audioProgress, false, Theme.chat_radialProgressPaint);
         }
@@ -13363,7 +13370,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 audioVisualizerDrawable = Theme.getAnimatedOutAudioVisualizerDrawable(currentMessageObject);
             }
 
-            if (audioVisualizerDrawable != null && !(documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND && hasLinkPreview)) {
+            final boolean parvaVoice = documentAttachType == DOCUMENT_ATTACH_TYPE_AUDIO && currentMessageObject != null
+                    && tw.nekomimi.nekogram.helpers.ParvaRedesign.voiceShape(tw.nekomimi.nekogram.NekoConfig.parvaRedesign(), currentMessageObject.isVoice() && !currentMessageObject.isVoiceOnce());
+            // [Parva] the redesigned voice button shows playback by its own shape instead of the blob
+            if (audioVisualizerDrawable != null && !parvaVoice && !(documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND && hasLinkPreview)) {
                 audioVisualizerDrawable.setParentView(this);
                 if (linkLine != null) {
                     audioVisualizerDrawable.draw(canvas, buttonX + dp(22), buttonY + dp(22), linkLine.getColor(), documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND ? getVideoTranscriptionProgress() : 1, resourcesProvider);
@@ -13378,7 +13388,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (drawPhotoImage && currentMessageObject != null && currentMessageObject.hasMediaSpoilers() && currentMessageObject.isSensitive() && (!currentMessageObject.isMediaSpoilersRevealed || mediaSpoilerRevealProgress != 0 && mediaSpoilerRevealProgress < 1)) {
                     radialProgress.iconScale *= mediaSpoilerRevealProgress;
                 }
-                drawVoiceOnce(canvas, seekBarWaveform == null ? 1f : 1f - seekBarWaveform.explosionRate, () -> radialProgress.draw(canvas));
+                if (parvaVoice) {
+                    drawParvaVoiceButton(canvas);
+                    radialProgress.overrideCircleAlpha = 0f;
+                    radialProgress.draw(canvas);
+                    radialProgress.overrideCircleAlpha = 1f;
+                } else {
+                    drawVoiceOnce(canvas, seekBarWaveform == null ? 1f : 1f - seekBarWaveform.explosionRate, () -> radialProgress.draw(canvas));
+                }
             }
 
             int seekBarX = this.seekBarX;
@@ -13900,6 +13917,40 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return groupMedia.y + groupMedia.height;
         } else {
             return photoImage.getImageY2();
+        }
+    }
+
+    private float parvaVoiceMorph, parvaVoiceRotation;
+    private long parvaVoiceTime;
+    private MessageObject parvaVoiceMessage;
+
+    /** [Parva] squircle play button that turns into a slowly rotating cookie while it plays (draw-only). */
+    private void drawParvaVoiceButton(Canvas canvas) {
+        final MediaController controller = MediaController.getInstance();
+        final boolean running = controller.isPlayingMessage(currentMessageObject) && !controller.isMessagePaused();
+        final long now = android.os.SystemClock.uptimeMillis();
+        if (parvaVoiceMessage != currentMessageObject) {
+            parvaVoiceMessage = currentMessageObject;
+            parvaVoiceMorph = running ? 1f : 0f;
+            parvaVoiceRotation = 0f;
+            parvaVoiceTime = now;
+        }
+        final long dt = Math.min(64, now - parvaVoiceTime);
+        parvaVoiceTime = now;
+        final boolean motion = tw.nekomimi.nekogram.ui.ParvaMediaDraw.motionAllowed();
+        final float target = running ? 1f : 0f;
+        parvaVoiceMorph = motion ? tw.nekomimi.nekogram.helpers.ParvaRedesign.stepMorph(parvaVoiceMorph, target, dt) : target;
+        if (running && motion) {
+            parvaVoiceRotation = (parvaVoiceRotation + dt * 0.03f) % 360f;
+        }
+        final boolean out = currentMessageObject.isOutOwner();
+        final boolean pressed = buttonPressed != 0 || miniButtonPressed != 0;
+        final int color = getThemedColor(out ? (pressed ? Theme.key_chat_outLoaderSelected : Theme.key_chat_outLoader)
+                : (pressed ? Theme.key_chat_inLoaderSelected : Theme.key_chat_inLoader));
+        final RectF r = radialProgress.getProgressRect();
+        tw.nekomimi.nekogram.ui.ParvaMediaDraw.drawVoiceShape(canvas, r.centerX(), r.centerY(), r.width() / 2f, color, parvaVoiceMorph, parvaVoiceRotation);
+        if (running && motion || parvaVoiceMorph != target) {
+            invalidate();
         }
     }
 
@@ -23561,6 +23612,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             ensureContact().draw(canvas);
         }
 
+        if (photoImage.getVisible() && !isSmallImage && !currentMessageObject.isRepostVideoPreview) {
+            drawParvaMediaTrace(canvas);
+        }
         if (drawImageButton && photoImage.getVisible() && !isSmallImage && !currentMessageObject.isRepostVideoPreview) {
             if (controlsAlpha != 1.0f) {
                 radialProgress.setOverrideAlpha(controlsAlpha);
@@ -23918,6 +23972,33 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             y += transitionParams.deltaTop;
         }
         return y + btn.height + dp(13);
+    }
+
+    private tw.nekomimi.nekogram.ui.ParvaMediaTrace parvaMediaTrace;
+
+    /** [Parva] the border tracing a single photo or video as it downloads or uploads (draw-only). */
+    private void drawParvaMediaTrace(Canvas canvas) {
+        final MessageObject message = currentMessageObject;
+        if (message == null || !drawPhotoImage || (message.type != MessageObject.TYPE_PHOTO && message.type != MessageObject.TYPE_VIDEO)) {
+            return;
+        }
+        if (!tw.nekomimi.nekogram.helpers.ParvaRedesign.mediaTrace(tw.nekomimi.nekogram.NekoConfig.parvaRedesign(), currentPosition != null,
+                message.needDrawBluredPreview() || message.hasMediaSpoilers(), DialogObject.isEncryptedDialog(message.getDialogId()))) {
+            return;
+        }
+        if (parvaMediaTrace == null) {
+            parvaMediaTrace = new tw.nekomimi.nekogram.ui.ParvaMediaTrace();
+        }
+        final boolean loading = buttonState == 1 || message.type == MessageObject.TYPE_VIDEO && miniButtonState == 1;
+        final boolean complete = message.mediaExists || message.isOutOwner() && !message.isSending() && !message.isSendError();
+        int radius = 0;
+        for (int r : photoImage.getRoundRadius()) {
+            radius = Math.max(radius, r);
+        }
+        if (parvaMediaTrace.draw(canvas, message, photoImage.getImageX(), photoImage.getImageY(), photoImage.getImageX2(), photoImage.getImageY2(),
+                radius, loading, radialProgress.getProgress(), complete, getThemedColor(Theme.key_chat_inAudioSeekbarFill))) {
+            invalidate();
+        }
     }
 
     private Paint clipPaint;

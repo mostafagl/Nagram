@@ -88,7 +88,7 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
     /** The player to open: Telegram's when the user chose it or when the playing item is not music. */
     public static BottomSheet create(Context context, Theme.ResourcesProvider resourcesProvider) {
         final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-        if (NekoConfig.musicTelegramDefault.Bool() || playing == null || !playing.isMusic() || !(context instanceof LaunchActivity)) {
+        if (!NekoConfig.parvaRedesign() || playing == null || !playing.isMusic() || !(context instanceof LaunchActivity)) {
             return new AudioPlayerAlert(context, resourcesProvider);
         }
         return new ParvaMusicPlayer(context, resourcesProvider);
@@ -639,9 +639,14 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
 
     /** Forwarding and saving are offered only where Telegram allows them (no protected content). */
     static boolean canShare(int account, MessageObject message) {
-        if (message == null || message.messageOwner == null || message.messageOwner.noforwards) return false;
+        if (message == null || message.messageOwner == null) return false;
         final long did = message.getDialogId();
-        return !(did < 0 && MessagesController.getInstance(account).isChatNoForwardsWithOverride(-did));
+        if (DialogObject.isEncryptedDialog(did)) return false;
+        final MessagesController controller = MessagesController.getInstance(account);
+        // the same rule as the chat's own message menu (ChatActivity: noforwardsOverride)
+        final boolean noforwards = message.messageOwner.noforwards
+                || (did < 0 ? controller.isChatNoForwards(-did) : controller.isUserNoForwards(did));
+        return !(noforwards && !tw.nekomimi.nekogram.NekoXConfig.disableFlagSecure && !xyz.nextalone.nagram.NaConfig.INSTANCE.getForceCopy().Bool());
     }
 
     /** Long press on a queue track: see it in the chat, forward it, save it to Music. */
@@ -654,7 +659,8 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
                 final org.telegram.ui.Components.ShareAlert alert = org.telegram.ui.Components.ShareAlert.createShareAlert(getContext(), message, null, false, null, false);
                 alert.show();
             });
-            if (isSaved(currentAccount, message)) {
+            {
+                // not downloaded yet: Telegram's saver downloads it first
                 options.add(R.drawable.msg_download, LocaleController.getString(R.string.SaveToMusic), () -> {
                     final ArrayList<MessageObject> list = new ArrayList<>();
                     list.add(message);
@@ -738,7 +744,12 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         final android.graphics.drawable.Drawable icon = view.getContext().getResources().getDrawable(res).mutate();
         icon.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
         icon.setBounds(0, 0, dp(16), dp(16));
-        view.setCompoundDrawablesRelative(icon, null, null, null);
+        // the app runs with supportsRtl=false, so "start" would always be the left side
+        if (LocaleController.isRTL) {
+            view.setCompoundDrawables(null, null, icon, null);
+        } else {
+            view.setCompoundDrawables(icon, null, null, null);
+        }
         view.setCompoundDrawablePadding(dp(5));
     }
 

@@ -924,6 +924,8 @@
     <string name="ParvaMusicTransferInfo">Music download and upload details</string>
     <string name="ParvaMusicTransferInfoInfo">While a song downloads or uploads, show how much is done, the percent and the speed; otherwise its size and bitrate.</string>
     <string name="ParvaMusicDownloading">Downloading %1$s</string>
+    <string name="ParvaVoicePlaying">Playing</string>
+    <string name="ParvaVoiceUnplayed">Not played</string>
     <string name="ParvaMusicStateDownload">Downloading %1$s</string>
     <string name="ParvaMusicStateUpload">Sending %1$s</string>
     <string name="ParvaMusicStateStopped">Stopped at %1$s</string>

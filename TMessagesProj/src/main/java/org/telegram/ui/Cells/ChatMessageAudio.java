@@ -318,9 +318,11 @@ class ChatMessageAudio {
     private MessageObject parvaTransferMessage;
     private long parvaDone, parvaTotal;
     private final java.util.HashMap<CharSequence, StaticLayout> parvaLayouts = new java.util.HashMap<>();
+    private tw.nekomimi.nekogram.ui.ParvaMediaTrace parvaCoverTrace;
+    private final android.graphics.Path parvaWave = new android.graphics.Path();
 
     private boolean parvaEnabledForLayout() {
-        return !tw.nekomimi.nekogram.NekoConfig.musicTelegramDefault.Bool() && cell.currentPosition == null && !cell.hasLinkPreview
+        return tw.nekomimi.nekogram.NekoConfig.parvaRedesign() && cell.currentPosition == null && !cell.hasLinkPreview
                 && cell.documentAttach != null;
     }
 
@@ -376,6 +378,40 @@ class ChatMessageAudio {
             parvaStroke.setStyle(Paint.Style.STROKE);
             parvaStroke.setStrokeCap(Paint.Cap.ROUND);
             parvaStroke.setStrokeJoin(Paint.Join.ROUND);
+        }
+    }
+
+    /** The played part as a soft sine wave that flows while the track plays; flat at its start. */
+    private void parvaDrawWave(Canvas canvas, float x0, float x1, float cy, int color, float alpha) {
+        if (x1 - x0 < dp(2)) {
+            return;
+        }
+        final boolean motion = tw.nekomimi.nekogram.ui.ParvaMediaDraw.motionAllowed();
+        final float amplitude = dp(2.2f);
+        final float wavelength = dp(14);
+        final double phase = motion ? (android.os.SystemClock.uptimeMillis() % 1400L) / 1400.0 * Math.PI * 2 : 0;
+        parvaWave.reset();
+        final float step = dp(1.5f);
+        for (float px = x0; ; px = Math.min(x1, px + step)) {
+            final float taper = Math.min(1f, (px - x0) / dp(10)) * Math.min(1f, (x1 - px) / dp(6) + 0.35f);
+            final float py = cy + (float) (amplitude * taper * Math.sin((px - x0) / wavelength * Math.PI * 2 - phase));
+            if (px == x0) {
+                parvaWave.moveTo(px, py);
+            } else {
+                parvaWave.lineTo(px, py);
+            }
+            if (px >= x1) break;
+        }
+        parvaStroke.setStrokeWidth(dp(3));
+        parvaStroke.setColor(color);
+        parvaStroke.setAlpha((int) (255 * alpha));
+        canvas.drawPath(parvaWave, parvaStroke);
+        // the thumb above the wave's end
+        parvaPaint.setColor(color);
+        parvaPaint.setAlpha((int) (255 * alpha));
+        canvas.drawCircle(x1, cy, dp(6), parvaPaint);
+        if (motion) {
+            cell.invalidate();
         }
     }
 
@@ -446,6 +482,17 @@ class ChatMessageAudio {
         parvaPaint.setColor(cell.buttonPressed != 0 ? 0x80000000 : 0x4d000000);
         parvaRect.set(x, y, x + size, y + size);
         canvas.drawRoundRect(parvaRect, radius, radius, parvaPaint);
+
+        // v2: a border traces the cover while it downloads or uploads, then glows and fades
+        if (parvaCoverTrace == null) {
+            parvaCoverTrace = new tw.nekomimi.nekogram.ui.ParvaMediaTrace();
+        }
+        final boolean transferring = state == tw.nekomimi.nekogram.helpers.MusicBubbleState.DOWNLOADING || state == tw.nekomimi.nekogram.helpers.MusicBubbleState.UPLOADING;
+        final float gap = dp(3.5f);
+        if (parvaCoverTrace.draw(canvas, message, x - gap, y - gap, x + size + gap, y + size + gap, radius + gap,
+                transferring, uploading ? cell.radialProgress.getProgress() : fraction, saved || out && !message.isSending(), accent)) {
+            cell.invalidate();
+        }
 
         final float cx = x + size / 2f, cy = y + size / 2f;
         if (cell.buttonState == 4) {
@@ -533,7 +580,9 @@ class ChatMessageAudio {
         if (toSeekBarProgress > 0) {
             cell.seekBar.setSize((int) barWidth + dp(24), dp(24));
             cell.seekBar.setLineHeight(dp(4));
-            cell.seekBar.setColors(track, ColorUtils.setAlphaComponent(sub, 0x70), accent, accent,
+            // v2: while it plays, the played part is a gentle wave (drawn below); dragging shows Telegram's line
+            final boolean wave = running && !cell.seekBar.isDragging();
+            cell.seekBar.setColors(track, ColorUtils.setAlphaComponent(sub, 0x70), wave ? 0 : accent, accent,
                     cell.getThemedColor(out ? Theme.key_chat_outAudioSeekbarSelected : Theme.key_chat_inAudioSeekbarSelected));
             if (!saved) {
                 cell.seekBar.setBufferedProgress(Math.max(message.bufferedProgress, Math.max(0f, fraction)));
@@ -547,6 +596,9 @@ class ChatMessageAudio {
             cell.seekBar.draw(canvas);
             canvas.restore();
             cell.seekBar.setLineHeight(dp(2));
+            if (running && !cell.seekBar.isDragging()) {
+                parvaDrawWave(canvas, tx + cell.seekBarX + dp(12), tx + cell.seekBarX + dp(12) + cell.seekBar.getThumbX(), barCy, accent, toSeekBarProgress);
+            }
         }
         if (toSeekBarProgress < 1f) {
             final float alpha = 1f - toSeekBarProgress;
@@ -642,6 +694,43 @@ class ChatMessageAudio {
             return o instanceof ParvaKey && ((ParvaKey) o).sub == sub && ((ParvaKey) o).tone == tone && o.toString().equals(toString());
         }
         @Override public int hashCode() { return toString().hashCode() * 31 + sub * 7 + tone; }
+    }
+
+    /**
+     * [Parva] voice footer: a small coloured label after the duration instead of Telegram's unread dot.
+     * It says only what the client knows: not played yet (the same flag as the dot), playing, or
+     * downloading with its percentage. Returns false where Telegram's dot stays.
+     */
+    private boolean parvaVoiceState(Canvas canvas, int timeAudioX, float yoffset) {
+        final MessageObject message = cell.currentMessageObject;
+        if (message.type == MessageObject.TYPE_TEXT || !tw.nekomimi.nekogram.helpers.ParvaRedesign.voiceShape(
+                tw.nekomimi.nekogram.NekoConfig.parvaRedesign(), message.isVoice() && !message.isVoiceOnce())) {
+            return false;
+        }
+        final MediaController controller = MediaController.getInstance();
+        final String label;
+        switch (tw.nekomimi.nekogram.helpers.ParvaRedesign.voiceLabel(cell.buttonState == 4,
+                controller.isPlayingMessage(message) && !controller.isMessagePaused(), message.isContentUnread())) {
+            case tw.nekomimi.nekogram.helpers.ParvaRedesign.VOICE_LABEL_DOWNLOADING:
+                label = org.telegram.messenger.LocaleController.formatString(org.telegram.messenger.R.string.ParvaMusicStateDownload,
+                        (int) (cell.radialProgress.getProgress() * 100) + "%");
+                break;
+            case tw.nekomimi.nekogram.helpers.ParvaRedesign.VOICE_LABEL_PLAYING:
+                label = org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.ParvaVoicePlaying);
+                break;
+            case tw.nekomimi.nekogram.helpers.ParvaRedesign.VOICE_LABEL_UNPLAYED:
+                label = org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.ParvaVoiceUnplayed);
+                break;
+            default:
+                return true;
+        }
+        parvaPaints();
+        final int color = cell.getThemedColor(message.isOutOwner() ? Theme.key_chat_outVoiceSeekbarFill : Theme.key_chat_inVoiceSeekbarFill);
+        final float x = timeAudioX + cell.timeWidthAudio + dp(8);
+        final float top = dp(43) + cell.namesOffset + cell.getMediaOffsetY() + yoffset;
+        // room up to the message time; when the label does not fit, Telegram's dot stays
+        final float maxX = x + Math.max(0, cell.backgroundWidth - dp(66 + 8) - cell.timeWidthAudio - cell.timeWidth - dp(20));
+        return parvaChip(canvas, x, top, label, color, maxX) != maxX || label.isEmpty();
     }
 
     private float parvaChip(Canvas canvas, float x, float top, String text, int color, float maxX) {
@@ -807,6 +896,9 @@ class ChatMessageAudio {
         cell.durationLayout.draw(canvas);
         canvas.restore();
 
+        if (parvaVoiceState(canvas, timeAudioX, yoffset)) {
+            return;
+        }
         if (cell.currentMessageObject.type != MessageObject.TYPE_TEXT && cell.currentMessageObject.isContentUnread()) {
             Theme.chat_docBackPaint.setColor(cell.getThemedColor(cell.currentMessageObject.isOutOwner() ? Theme.key_chat_outVoiceSeekbarFill : Theme.key_chat_inVoiceSeekbarFill));
             canvas.drawCircle(timeAudioX + cell.timeWidthAudio + dp(6), dp(51) + cell.namesOffset + cell.getMediaOffsetY(), dp(3), Theme.chat_docBackPaint);

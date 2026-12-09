@@ -2391,7 +2391,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         if (now - parvaLastTransferCheck < 500) return;
         parvaLastTransferCheck = now;
         String text = null;
-        if (!tw.nekomimi.nekogram.NekoConfig.musicTelegramDefault.Bool() && tw.nekomimi.nekogram.NekoConfig.musicTransferInfo.Bool()
+        if (tw.nekomimi.nekogram.NekoConfig.parvaRedesign() && tw.nekomimi.nekogram.NekoConfig.musicTransferInfo.Bool()
                 && !currentAudioFinishedLoading && messageObject != null) {
             final String fileName = messageObject.getFileName();
             final long[] sizes = fileName == null ? null : ImageLoader.getInstance().getFileProgressSizes(fileName);
@@ -3187,7 +3187,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             o.dismiss();
             onSubItemClick(4);
         });
-        if (!tw.nekomimi.nekogram.NekoConfig.musicTelegramDefault.Bool() && playlist != null && playlist.size() > 1) {
+        if (tw.nekomimi.nekogram.NekoConfig.parvaRedesign() && playlist != null && playlist.size() > 1) {
             final java.util.List<MessageObject> missing = parvaNotDownloaded();
             if (!missing.isEmpty()) {
                 o.add(R.drawable.msg_download, LocaleController.formatString(R.string.ParvaMusicDownloadQueue, missing.size()), () -> {

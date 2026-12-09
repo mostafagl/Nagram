@@ -36592,10 +36592,11 @@ public class ChatActivity extends BaseFragment implements
                 boolean isMusic = selectedObject.isMusic();
                 boolean isDocument = selectedObject.isDocument();
 
-                if (selectedObject.isRoundVideo()) {
-                    // video messages have no file name, which the downloads saver needs
-                    final String roundPath = roundVideoPath(selectedObject);
-                    if (roundPath != null) {
+                final String roundPath = roundVideoPath(selectedObject);
+                if (roundPath != null) {
+                    // A downloaded video message: it has no file name, which the downloads saver needs.
+                    // Not downloaded yet: Telegram's own path below downloads it first.
+                    {
                         MediaController.saveFile(roundPath, getParentActivity(), 2,
                                 tw.nekomimi.nekogram.helpers.RoundVideoSave.fileName(selectedObject.messageOwner.date, java.util.TimeZone.getDefault()), "video/mp4", uri -> {
                                     if (getParentActivity() != null && fragmentView != null) {
@@ -50205,7 +50206,7 @@ public class ChatActivity extends BaseFragment implements
                                     icons.add(R.drawable.msg_addbot);
                                 }
                             }
-                        } else if (tw.nekomimi.nekogram.helpers.RoundVideoSave.canOffer(selectedObject.isRoundVideo(), noforwardsOrPaidMedia, roundVideoPath(selectedObject) != null)) {
+                        } else if (tw.nekomimi.nekogram.helpers.RoundVideoSave.canOffer(selectedObject.isRoundVideo(), noforwardsOrPaidMedia || selectedObject.needDrawBluredPreview(), roundVideoPath(selectedObject) != null)) {
                             items.add(LocaleController.getString(R.string.SaveToGallery));
                             options.add(OPTION_SAVE_TO_GALLERY);
                             icons.add(R.drawable.msg_gallery);
