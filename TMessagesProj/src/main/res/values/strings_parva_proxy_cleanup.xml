@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="ParvaProxyCleanupNothingConfirmed">No configs were confirmed as unresponsive by both tests.</string>
-    <string name="ParvaProxyCleanupSkipped">Configs with inconclusive tests kept: %1$d</string>
-</resources>

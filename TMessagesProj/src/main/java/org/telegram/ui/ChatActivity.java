@@ -11531,7 +11531,35 @@ public class ChatActivity extends BaseFragment implements
         });
         actionMode.setLayoutTransition(transition);
 
-        selectedMessagesCountTextView = new AnimatedTextView(actionMode.getContext(), true, true, true);
+        final boolean parvaCount = tw.nekomimi.nekogram.NekoConfig.parvaRedesign();
+        selectedMessagesCountTextView = new AnimatedTextView(actionMode.getContext(), true, true, true) {
+            private final Rect pill = new Rect();
+            private final int[] viewLoc = new int[2];
+            private final int[] barLoc = new int[2];
+            private float lastShift = Float.NaN;
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                if (!parvaCount || actionBar == null || !actionBar.getCenterGlassRect(pill)) {
+                    super.onDraw(canvas);
+                    return;
+                }
+                // centre "N messages" on the visible pill, not on this view, whose box is offset by the close button
+                getLocationInWindow(viewLoc);
+                actionBar.getLocationInWindow(barLoc);
+                final float contentCenter = viewLoc[0] - barLoc[0] + getPaddingLeft() + (getWidth() - getPaddingLeft() - getPaddingRight()) / 2f;
+                final float shift = pill.centerX() - contentCenter;
+                canvas.save();
+                canvas.translate(shift, 0);
+                super.onDraw(canvas);
+                canvas.restore();
+                if (shift != lastShift) {
+                    // the pill animates with the action mode: follow it until it settles
+                    lastShift = shift;
+                    postInvalidateOnAnimation();
+                }
+            }
+        };
         selectedMessagesCountTextView.setTextSize(dp(18));
         selectedMessagesCountTextView.setTypeface(AndroidUtilities.bold());
         ThemeBind.textColor(selectedMessagesCountTextView, Theme.key_actionBarActionModeDefaultIcon, getResourceProvider());
@@ -11539,6 +11567,13 @@ public class ChatActivity extends BaseFragment implements
         selectedMessagesCountTextView.setEllipsizeByGradient(true);
         selectedMessagesCountTextView.setRightPadding(dp(8));
         selectedMessagesCountTextView.getDrawable().setOverrideFullWidth(dp(300));
+        if (parvaCount) {
+            // "12 messages", centered on the pill instead of "12 Selected" pushed to a side.
+            // Diff by letter: a word split ends the number's part on a space, and a part's measured width drops
+            // its trailing space, so the number and the word were drawn touching.
+            selectedMessagesCountTextView.getDrawable().setHacks(false, true, true);
+            selectedMessagesCountTextView.setGravity(Gravity.CENTER);
+        }
         actionMode.addView(selectedMessagesCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, 85, 0, 5, 0));
         actionMode.setOnLayoutListener(actionBar::invalidate);
 
@@ -11555,10 +11590,12 @@ public class ChatActivity extends BaseFragment implements
 
         actionModeViews.add(actionMode.addItemWithWidth(combine_message, R.drawable.msg_replace, dp(48), LocaleController.getString(R.string.CombineMessage)));
 
-        if (currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool()) {
+        final boolean noQuoteForwardInActionBar = currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !NaConfig.INSTANCE.getDisableActionBarButtonForwardNoQuote().Bool();
+        // the redesigned bar keeps room for the count: quote-free forward takes the forward slot, the quoted forward is in the ⋮ menu
+        final boolean forwardInOverflow = noQuoteForwardInActionBar && tw.nekomimi.nekogram.NekoConfig.parvaRedesign();
+        if (currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool() && !forwardInOverflow) {
             actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
         }
-        final boolean noQuoteForwardInActionBar = currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !NaConfig.INSTANCE.getDisableActionBarButtonForwardNoQuote().Bool();
         if (noQuoteForwardInActionBar) {
             actionModeViews.add(actionMode.addItemWithWidth(nkbtn_forward_noquote, R.drawable.msg_forward_noquote, dp(48), LocaleController.getString(R.string.NoQuoteForward)));
         }
@@ -11570,6 +11607,9 @@ public class ChatActivity extends BaseFragment implements
 
         if (currentEncryptedChat == null || !noforward) {
             final boolean isSavedMessages = getDialogId() == getUserConfig().getClientUserId() && (chatMode == 0 || chatMode == MODE_SAVED);
+            if (forwardInOverflow) {
+                actionModeOtherItem.addSubItem(forward, R.drawable.msg_forward, LocaleController.getString(R.string.Forward));
+            }
             if (NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !noQuoteForwardInActionBar) {
                 actionModeOtherItem.addSubItem(nkbtn_forward_noquote, R.drawable.msg_forward_noquote, LocaleController.getString("NoQuoteForward", R.string.NoQuoteForward));
             }
@@ -11613,6 +11653,46 @@ public class ChatActivity extends BaseFragment implements
         if (doShrinkActionBarItems) {
             actionMode.getItem(nkactionbarbtn_reply).setVisibility(View.GONE);
         }
+    }
+
+    private CharSequence selectedMessagesCountText(int count) {
+        if (!tw.nekomimi.nekogram.NekoConfig.parvaRedesign()) {
+            return LocaleController.formatPluralString("MessagesSelected", count);
+        }
+        // "128 messages": the number large and bold, the word smaller and dimmer (a no-break space keeps them on one
+        // measured line). When even that does not fit the pill, only the number is shown: it is never cut.
+        final String full = LocaleController.formatString(count == 1 ? R.string.ParvaSelectedMessages_one : R.string.ParvaSelectedMessages_other, count).replace(' ', '\u00A0');
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(full);
+        final int color = getThemedColor(Theme.key_actionBarActionModeDefaultIcon);
+        int numberStart = -1, numberEnd = -1;
+        for (int i = 0; i < full.length(); i++) {
+            if (Character.isDigit(full.charAt(i))) {
+                if (numberStart < 0) numberStart = i;
+                numberEnd = i + 1;
+            } else if (numberStart >= 0) {
+                break;
+            }
+        }
+        if (numberStart < 0) {
+            return full;
+        }
+        if (numberStart > 0) {
+            styleCountWord(text, 0, numberStart, color);
+        }
+        if (numberEnd < full.length()) {
+            styleCountWord(text, numberEnd, full.length(), color);
+        }
+        final AnimatedTextView view = selectedMessagesCountTextView;
+        if (view != null && view.getWidth() > 0
+                && android.text.Layout.getDesiredWidth(text, view.getPaint()) > view.getWidth() - view.getPaddingLeft() - view.getPaddingRight() - dp(16)) {
+            return full.substring(numberStart, numberEnd);
+        }
+        return text;
+    }
+
+    private static void styleCountWord(android.text.SpannableStringBuilder text, int start, int end, int color) {
+        text.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new android.text.style.ForegroundColorSpan(androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0xa6)), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private void hideTagSelector() {
@@ -12857,6 +12937,7 @@ public class ChatActivity extends BaseFragment implements
             };
             pinnedMessageTextView[a].setTextSize(14);
             ThemeBind.textColor(pinnedMessageTextView[a], Theme.key_chat_topPanelMessage, getResourceProvider());
+            xyz.nextalone.nagram.font.CustomFonts.apply(pinnedMessageTextView[a]);
             pinnedMessageView.addView(pinnedMessageTextView[a], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, 23, 25.3f, 44 + possibleLeftMarginDp, 0));
 
             pinnedMessageButton[a] = new PinnedMessageButton(getContext());
@@ -13687,7 +13768,12 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 fwdRestrictedTopHint.setText(str);
-                fwdRestrictedTopHint.showForView(actionBar.getActionMode().getItem(forward), true);
+                View fwdAnchor = actionBar.getActionMode().getItem(forward);
+                if (fwdAnchor == null) {
+                    // redesigned bar: the quoted forward lives in the ⋮ menu
+                    fwdAnchor = actionModeOtherItem;
+                }
+                fwdRestrictedTopHint.showForView(fwdAnchor, true);
             } else {
                 if (fwdRestrictedBottomHint == null) {
                     SizeNotifierFrameLayout frameLayout = contentView;
@@ -21369,6 +21455,10 @@ public class ChatActivity extends BaseFragment implements
                 if (forwardNoQuoteItem != null) {
                     forwardNoQuoteItem.setVisibility(canForward && NaConfig.INSTANCE.getShowNoQuoteForward().Bool());
                 }
+                final ActionBarMenuSubItem forwardOverflowItem = actionModeOtherItem != null ? actionModeOtherItem.getSubItem(forward) : null;
+                if (forwardOverflowItem != null) {
+                    forwardOverflowItem.setVisibility(canForward);
+                }
                 ActionBarMenuItem forwardNoQuoteActionItem = actionBar.createActionMode().getItem(nkbtn_forward_noquote);
                 if (forwardNoQuoteActionItem != null) {
                     forwardNoQuoteActionItem.setVisibility(canForward ? View.VISIBLE : View.GONE);
@@ -21688,7 +21778,7 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             if (selectedMessagesCountTextView != null && (selectedMessagesIds[0].size() != 0 || selectedMessagesIds[1].size() != 0)) {
-                selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), true);
+                selectedMessagesCountTextView.setText(selectedMessagesCountText(selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), true);
             }
         } else {
             int size = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
@@ -35313,7 +35403,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (selectedMessagesCountTextView != null) {
-            selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), false);
+            selectedMessagesCountTextView.setText(selectedMessagesCountText(selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), false);
         }
         updateVisibleRows();
         if (chatActivityEnterView != null) {
@@ -36110,7 +36200,20 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
         }
-        MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
+        MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() || messageObject.isRoundVideo() ? 1 : 0, null, null);
+    }
+
+    /** The downloaded file of a video message, or null while it is not on the device. */
+    private String roundVideoPath(MessageObject messageObject) {
+        if (messageObject == null || !messageObject.isRoundVideo()) {
+            return null;
+        }
+        final String attach = messageObject.messageOwner.attachPath;
+        if (!TextUtils.isEmpty(attach) && new File(attach).exists()) {
+            return attach;
+        }
+        final File f = FileLoader.getInstance(currentAccount).getPathToMessage(messageObject.messageOwner);
+        return f != null && f.exists() && f.length() > 0 ? f.getPath() : null;
     }
 
     public MessageObject getMessageForTranslate() {
@@ -36274,7 +36377,7 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     saveMessageToGallery(selectedObject);
                     if (getParentActivity() != null) {
-                        BulletinFactory.of(this).createDownloadBulletin(selectedObject.isLivePhoto() ? BulletinFactory.FileType.LIVEPHOTO : (selectedObject.isVideo() ? BulletinFactory.FileType.VIDEO : BulletinFactory.FileType.PHOTO), themeDelegate).show();
+                        BulletinFactory.of(this).createDownloadBulletin(selectedObject.isLivePhoto() ? BulletinFactory.FileType.LIVEPHOTO : (selectedObject.isVideo() || selectedObject.isRoundVideo() ? BulletinFactory.FileType.VIDEO : BulletinFactory.FileType.PHOTO), themeDelegate).show();
                     }
                 }
                 break;
@@ -36566,7 +36669,19 @@ public class ChatActivity extends BaseFragment implements
                 boolean isMusic = selectedObject.isMusic();
                 boolean isDocument = selectedObject.isDocument();
 
-                if (selectedObject.isPoll()) {
+                final String roundPath = roundVideoPath(selectedObject);
+                if (roundPath != null) {
+                    // A downloaded video message: it has no file name, which the downloads saver needs.
+                    // Not downloaded yet: Telegram's own path below downloads it first.
+                    {
+                        MediaController.saveFile(roundPath, getParentActivity(), 2,
+                                tw.nekomimi.nekogram.helpers.RoundVideoSave.fileName(selectedObject.messageOwner.date, java.util.TimeZone.getDefault()), "video/mp4", uri -> {
+                                    if (getParentActivity() != null && fragmentView != null) {
+                                        BulletinFactory.of(this).createDownloadBulletin(BulletinFactory.FileType.VIDEO, themeDelegate).show();
+                                    }
+                                });
+                    }
+                } else if (selectedObject.isPoll()) {
                     final TLRPC.Message omsg = selectedObject.messageOwner;
                     TLRPC.TL_messageMediaPoll mediaPoll = (TLRPC.TL_messageMediaPoll) omsg.media;
 
@@ -39747,7 +39862,7 @@ public class ChatActivity extends BaseFragment implements
                     cell.resetPressedLink(-1);
                 }
                 if (!messageObject.isVoice()) {
-                    showDialog(new AudioPlayerAlert(getContext(), themeDelegate));
+                    showDialog(tw.nekomimi.nekogram.music.ParvaMusicPlayer.create(getContext(), themeDelegate));
                 }
             } else if (str.startsWith("tonaddress:")) {
                 didPressTonAddress(cell, url, str.substring(11));
@@ -42103,6 +42218,32 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private class ChatMessageCellDelegate implements ChatMessageCell.ChatMessageCellDelegate {
+        @Override
+        public boolean parvaCanSaveRound(ChatMessageCell cell) {
+            final MessageObject message = cell.getMessageObject();
+            if (message == null || !message.isRoundVideo() || currentEncryptedChat != null || chatMode == MODE_SCHEDULED) {
+                return false;
+            }
+            // the same rule as the menu's "Save to gallery" for a video message; the file check is the cell's
+            final boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
+            final boolean noforwardsOverride = noforwards && !NekoXConfig.disableFlagSecure && !NaConfig.INSTANCE.getForceCopy().Bool();
+            return tw.nekomimi.nekogram.helpers.RoundVideoSave.canOffer(true, noforwardsOverride || message.needDrawBluredPreview(), true);
+        }
+
+        @Override
+        public void parvaSaveRound(ChatMessageCell cell) {
+            final MessageObject message = cell.getMessageObject();
+            if (message == null || getParentActivity() == null || !parvaCanSaveRound(cell) || roundVideoPath(message) == null) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
+                return;
+            }
+            saveMessageToGallery(message);
+            BulletinFactory.of(ChatActivity.this).createDownloadBulletin(BulletinFactory.FileType.VIDEO, themeDelegate).show();
+        }
+
         @Override
         public boolean isReplyOrSelf() {
             return UserObject.isReplyUser(currentUser) || UserObject.isUserSelf(currentUser);
@@ -50168,6 +50309,13 @@ public class ChatActivity extends BaseFragment implements
                                     icons.add(R.drawable.msg_addbot);
                                 }
                             }
+                        } else if (tw.nekomimi.nekogram.helpers.RoundVideoSave.canOffer(selectedObject.isRoundVideo(), noforwardsOrPaidMedia || selectedObject.needDrawBluredPreview(), roundVideoPath(selectedObject) != null)) {
+                            items.add(LocaleController.getString(R.string.SaveToGallery));
+                            options.add(OPTION_SAVE_TO_GALLERY);
+                            icons.add(R.drawable.msg_gallery);
+                            items.add(LocaleController.getString(R.string.SaveToDownloads));
+                            options.add(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
+                            icons.add(R.drawable.msg_download);
                         } else if (selectedObject.isMusic() && !noforwardsOrPaidMedia) {
                             items.add(LocaleController.getString(R.string.SaveToMusic));
                             options.add(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);

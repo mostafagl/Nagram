@@ -65,6 +65,11 @@ public class FileLoadOperation {
     private boolean isVideoDocument;
 
     public volatile boolean caughtPremiumFloodWait;
+    /** [Parva] A player is reading this file as it loads. */
+    public boolean hasStreams() {
+        return streamListeners != null && !streamListeners.isEmpty();
+    }
+
     public void setStream(FileLoadOperationStream stream, boolean streamPriority, long streamOffset) {
 //        FileLog.e("FileLoadOperation " + getFileName() + " setStream(" + stream + ")");
         this.stream = stream;
@@ -831,6 +836,11 @@ public class FileLoadOperation {
             return;
         }
         notLoadedBytesRangesCopy = new ArrayList<>(notLoadedBytesRanges);
+    }
+
+    /** [Parva] Bytes written so far, for DownloadAutoResume's progress check. */
+    public long getDownloadedBytes() {
+        return downloadedBytes;
     }
 
     public void pause() {

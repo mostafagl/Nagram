@@ -205,6 +205,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private boolean slidingSpeed;
     private ActionBarMenuSubItem[] speedItems = new ActionBarMenuSubItem[6];
     private TextView durationTextView;
+    private TextView parvaTransferTextView;
+    private final tw.nekomimi.nekogram.helpers.MusicTransferInfo.SpeedMeter parvaSpeed = new tw.nekomimi.nekogram.helpers.MusicTransferInfo.SpeedMeter();
+    private long parvaLastTransferCheck;
     private ActionBarMenuItem repeatButton;
     private ActionBarMenuSubItem repeatSongItem;
     private ActionBarMenuSubItem repeatListItem;
@@ -732,6 +735,17 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         durationTextView.setGravity(Gravity.CENTER);
         durationTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         playerLayout.addView(durationTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT, 0, 96, 20, 0));
+
+        // [Parva] "Download 63% · 2.8 / 4.4 MB · 820 KB/s" while the playing song is still downloading
+        parvaTransferTextView = new TextView(context);
+        parvaTransferTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        ThemeBind.textColor(parvaTransferTextView, Theme.key_player_time, resourcesProvider);
+        parvaTransferTextView.setGravity(Gravity.CENTER);
+        parvaTransferTextView.setSingleLine(true);
+        parvaTransferTextView.setEllipsize(TextUtils.TruncateAt.END);
+        parvaTransferTextView.setVisibility(View.GONE);
+        parvaTransferTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        playerLayout.addView(parvaTransferTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 64, 98, 108, 0));
 
         playbackSpeedButton = new ActionBarMenuItem(context, null, 0, getThemedColor(Theme.key_player_time), false, resourcesProvider);
         playbackSpeedButton.setLongClickEnabled(false);
@@ -2366,7 +2380,44 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 lyricsView.setProgress(newTime);
             }
             seekBarView.updateTimestamps(messageObject, null);
+            parvaUpdateTransfer(messageObject);
         }
+    }
+
+    /** [Parva] Shows how much of the playing song is downloaded while it streams (display only; off with Telegram's view). */
+    private void parvaUpdateTransfer(MessageObject messageObject) {
+        if (parvaTransferTextView == null) return;
+        final long now = SystemClock.elapsedRealtime();
+        if (now - parvaLastTransferCheck < 500) return;
+        parvaLastTransferCheck = now;
+        String text = null;
+        if (tw.nekomimi.nekogram.NekoConfig.parvaRedesign() && tw.nekomimi.nekogram.NekoConfig.musicTransferInfo.Bool()
+                && !currentAudioFinishedLoading && messageObject != null) {
+            final String fileName = messageObject.getFileName();
+            final long[] sizes = fileName == null ? null : ImageLoader.getInstance().getFileProgressSizes(fileName);
+            if (sizes != null && sizes[1] > 0 && sizes[0] < sizes[1]) {
+                parvaSpeed.update(fileName, sizes[0], now);
+                final String[] lines = tw.nekomimi.nekogram.helpers.MusicTransferInfo.transferLines(sizes[0], sizes[1], parvaSpeed.current(now));
+                text = LocaleController.formatString(R.string.ParvaMusicDownloading, lines[0]);
+            }
+        }
+        parvaTransferTextView.setVisibility(text == null ? View.GONE : View.VISIBLE);
+        if (text != null) parvaTransferTextView.setText(text);
+    }
+
+    /** [Parva] Queue songs not on this device yet (at most 50), through FileLoader's normal queue. */
+    private java.util.List<MessageObject> parvaNotDownloaded() {
+        final java.util.ArrayList<MessageObject> out = new java.util.ArrayList<>();
+        if (playlist == null) return out;
+        for (MessageObject m : playlist) {
+            if (out.size() >= 50) break;
+            if (m == null || m.getDocument() == null || m.getId() <= 0) continue;
+            m.checkMediaExistance();
+            if (!m.mediaExists && !m.attachPathExists && !FileLoader.getInstance(currentAccount).isLoadingFile(m.getFileName())) {
+                out.add(m);
+            }
+        }
+        return out;
     }
 
     private void checkIfMusicDownloaded(MessageObject messageObject) {
@@ -3136,6 +3187,19 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             o.dismiss();
             onSubItemClick(4);
         });
+        if (tw.nekomimi.nekogram.NekoConfig.parvaRedesign() && playlist != null && playlist.size() > 1) {
+            final java.util.List<MessageObject> missing = parvaNotDownloaded();
+            if (!missing.isEmpty()) {
+                o.add(R.drawable.msg_download, LocaleController.formatString(R.string.ParvaMusicDownloadQueue, missing.size()), () -> {
+                    o.dismiss();
+                    for (MessageObject m : missing) {
+                        m.putInDownloadsStore = true;
+                        FileLoader.getInstance(currentAccount).loadFile(m.getDocument(), m, FileLoader.PRIORITY_LOW, 0);
+                    }
+                    if (listAdapter != null) listAdapter.notifyDataSetChanged();
+                });
+            }
+        }
         if (tw.nekomimi.nekogram.NekoConfig.musicLyrics && messageObject.isMusic()) {
             o.add(R.drawable.msg_photo_text_framed3, getString(R.string.LyricsTitle), () -> {
                 o.dismiss();

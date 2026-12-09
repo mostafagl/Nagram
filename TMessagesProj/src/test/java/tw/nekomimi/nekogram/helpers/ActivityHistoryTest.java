@@ -86,4 +86,47 @@ public class ActivityHistoryTest {
         assertEquals(1, ActivityTimeline.forTab(items, ActivityTimeline.TAB_ONLINE).size());
         assertEquals(2, ActivityTimeline.forTab(items, ActivityTimeline.TAB_OTHER).size());
     }
+
+    @Test
+    public void onlineSeenAgainBeforeItsExpiryIsTheSameSession() {
+        // a user object with the same online status arrives with most responses: one entry while it lasts
+        final ActivityHistory.Entry first = new ActivityHistory.Entry(ActivityHistory.ONLINE, 1_000_000L, 2_000); // until 2_000_000 ms
+        assertTrue(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1_900_000L, 2_200)));
+        assertTrue(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.ONLINE, 2_000_000L + ActivityHistory.SAME_SESSION_MS - 1, 0)));
+        assertFalse(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.ONLINE, 2_000_000L + ActivityHistory.SAME_SESSION_MS, 0)));
+        assertFalse(ActivityHistory.isRepeat(first, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 1_100_000L, 1_050)));
+        assertFalse(ActivityHistory.isRepeat(null, first));
+    }
+
+    @Test
+    public void lastAndDeleteOneUser() {
+        final File dir = new File(tmp.getRoot(), "2");
+        final File a = new File(dir, "5.log"), b = new File(dir, "6.log");
+        ActivityHistory.append(a, new ActivityHistory.Entry(ActivityHistory.ONLINE, 10, 0));
+        ActivityHistory.append(a, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 20, 3));
+        ActivityHistory.append(b, new ActivityHistory.Entry(ActivityHistory.ONLINE, 30, 0));
+        assertEquals(ActivityHistory.OFFLINE, ActivityHistory.last(a).type);
+        ActivityHistory.delete(a);
+        assertNull(ActivityHistory.last(a));
+        assertTrue(ActivityHistory.read(a).isEmpty());
+        assertEquals("other contacts keep theirs", 1, ActivityHistory.read(b).size());
+    }
+
+    @Test
+    public void lateStatusesAreNotNews() {
+        final int now = 10_000;
+        // an online that already expired (a late response) is not "online now"
+        assertFalse(ActivityHistory.isNews(null, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1L, now - 1), now));
+        assertTrue(ActivityHistory.isNews(null, new ActivityHistory.Entry(ActivityHistory.ONLINE, 1L, now + 300), now));
+        // an offline older than the newest recorded offline
+        final ActivityHistory.Entry offline = new ActivityHistory.Entry(ActivityHistory.OFFLINE, 5L, 9_000);
+        assertFalse(ActivityHistory.isNews(offline, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 6L, 8_000), now));
+        assertTrue(ActivityHistory.isNews(offline, new ActivityHistory.Entry(ActivityHistory.ONLINE, 6L, now + 300), now));
+        // an offline from before a recorded online began; the one ending that online is news
+        final ActivityHistory.Entry online = new ActivityHistory.Entry(ActivityHistory.ONLINE, 7L, now + 300);
+        assertFalse(ActivityHistory.isNews(online, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 8L, 9_000), now));
+        assertTrue(ActivityHistory.isNews(online, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 8L, now + 100), now));
+        // the first status of a contact, offline at any time, is what Telegram says: news
+        assertTrue(ActivityHistory.isNews(null, new ActivityHistory.Entry(ActivityHistory.OFFLINE, 9L, 1_000), now));
+    }
 }

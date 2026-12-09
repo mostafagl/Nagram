@@ -235,6 +235,21 @@ public class NekoConfig {
     public static ConfigItem customAudioBitrate = addConfig("customAudioBitrate", configTypeInt, 32);
     public static ConfigItem disableGroupVoipAudioProcessing = addConfig("disableGroupVoipAudioProcessing", configTypeBool, false);
     public static ConfigItem enhancedFileLoader = addConfig("enhancedFileLoader", configTypeBool, false);
+    // [Parva] off: a download that ran out of retries stops, as in Telegram (see DownloadAutoResume)
+    public static ConfigItem autoResumeDownloads = addConfig("ParvaAutoResumeDownloads", configTypeBool, false);
+    /** [Parva] Music: Telegram's own bubble and player instead of Parvagram's (transfer line, bitrate, equalizer). */
+    public static ConfigItem musicTelegramDefault = addConfig("ParvaMusicTelegramDefault", configTypeBool, false);
+
+    /**
+     * Parvagram's redesigns (music, voice, photo and video, video messages, selection bar) are shown
+     * unless the user picked "Telegram's default look". The key stays the old music one so the choice
+     * made before the setting covered everything is kept.
+     */
+    public static boolean parvaRedesign() {
+        return !musicTelegramDefault.Bool();
+    }
+    /** [Parva] Music bubble: amount, percent and speed while it downloads / uploads; size and bitrate otherwise. */
+    public static ConfigItem musicTransferInfo = addConfig("ParvaMusicTransferInfo", configTypeBool, true);
     public static ConfigItem useOSMDroidMap = addConfig("useOSMDroidMap", configTypeBool, false);
     public static ConfigItem mapDriftingFixForGoogleMaps = addConfig("mapDriftingFixForGoogleMaps", configTypeBool, true);
 

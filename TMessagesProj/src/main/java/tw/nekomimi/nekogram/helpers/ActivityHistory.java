@@ -82,11 +82,48 @@ public final class ActivityHistory {
         return out;
     }
 
-    /** True when {@code e} repeats {@code last}: the same offline, or an online renewing the same session. */
+    /**
+     * True when {@code e} repeats {@code last}: the same offline, or an online renewing the same session (seen again
+     * soon after it was recorded, or before the online it recorded had long expired).
+     */
     static boolean isRepeat(Entry last, Entry e) {
         if (last == null || last.type != e.type) return false;
         if (e.type == OFFLINE) return last.serverTime == e.serverTime || e.serverTime == 0;
-        return e.observedMs - last.observedMs < SAME_SESSION_MS;
+        final long sessionEnd = Math.max(last.observedMs, last.serverTime * 1000L);
+        return e.observedMs - sessionEnd < SAME_SESSION_MS;
+    }
+
+    /** An offline whose last-online time is this much before a recorded online's expiry happened before that online. */
+    static final int STALE_OFFLINE_SEC = 10 * 60;
+
+    /**
+     * Whether {@code e} adds something after {@code last}, at server time {@code nowServerSec}: an online that has
+     * already expired is not "online now", an offline older than the newest recorded state is not news, and a
+     * repeat is skipped. A status object can reach the client after it was current (in a late response), so this
+     * keeps the history to what is newer than what it already holds.
+     */
+    public static boolean isNews(Entry last, Entry e, int nowServerSec) {
+        if (e.type == ONLINE) {
+            if (e.serverTime > 0 && nowServerSec > 0 && e.serverTime <= nowServerSec) return false;
+        } else if (last != null && e.serverTime > 0) {
+            if (last.type == OFFLINE && last.serverTime > 0 && e.serverTime < last.serverTime) return false;
+            if (last.type == ONLINE && last.serverTime > 0 && e.serverTime < last.serverTime - STALE_OFFLINE_SEC) return false;
+        }
+        return !isRepeat(last, e);
+    }
+
+    /** The newest entry, or null. */
+    static Entry last(File file) {
+        final List<Entry> all = readAll(file);
+        return all.isEmpty() ? null : all.get(all.size() - 1);
+    }
+
+    /** Deletes one user's history (in step with {@link #append}). */
+    public static synchronized void delete(File file) {
+        if (file != null) {
+            file.delete();
+            new File(file.getPath() + ".tmp").delete();
+        }
     }
 
     /** Adds {@code e} unless it repeats the last entry; keeps the newest {@link #MAX_PER_USER}. False: not added. */

@@ -89,6 +89,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
 //    private final AbstractConfigCell smoothKeyboardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.smoothKeyboard));
     private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader, LocaleController.getString(R.string.ParvaEnhancedFileLoaderInfo)));
+    private final AbstractConfigCell autoResumeDownloadsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.autoResumeDownloads, LocaleController.getString(R.string.ParvaAutoResumeDownloadsInfo)));
 //    private final AbstractConfigCell proxyAutoSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.proxyAutoSwitch));
     private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("SensitiveDisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     //    private final NekomuraTGCell ignoreContentRestrictionsRow = addNekomuraTGCell(nkmrCells.new NekomuraTGTextCheck(NekoConfig.ignoreContentRestrictions, LocaleController.getString("IgnoreContentRestrictionsNotice")));
@@ -171,6 +172,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell dividerPerformance = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell headerChats = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaTabChats)));
     private final AbstractConfigCell headerMedia = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaHeaderMedia)));
+    private final AbstractConfigCell musicTelegramDefaultRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.musicTelegramDefault, LocaleController.getString(R.string.ParvaMusicTelegramDefaultInfo)));
+    private final AbstractConfigCell musicTransferInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.musicTransferInfo, LocaleController.getString(R.string.ParvaMusicTransferInfoInfo)));
     private final AbstractConfigCell dividerMedia = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell headerPrivacy = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.ParvaTabPrivacy)));
     private final AbstractConfigCell dividerPrivacy = cellGroup.appendCell(new ConfigCellDivider());
@@ -201,7 +204,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             case 1:
                 return new AbstractConfigCell[]{headerChats, unlimitedFavedStickersRow, unlimitedPinnedDialogsRow, enableStickerPinRow, forceCopyRow,
                         disableChatActionRow, disableChoosingStickerRow, useSystemAiServiceRow, fixUrlPagePreviewRow, openUrlOutBotWebViewRegexRow, divider1,
-                        headerMedia, useSystemPhotoPickerRow, sendMp4DocumentAsVideoRow, defaultHlsVideoQualityRow, enhancedVideoBitrateRow,
+                        headerMedia, musicTelegramDefaultRow, musicTransferInfoRow, useSystemPhotoPickerRow, sendMp4DocumentAsVideoRow, defaultHlsVideoQualityRow, enhancedVideoBitrateRow,
                         forceVideoNewRewindMethodRow, audioEnhanceRow, useMediaStreamInVoipRow, customAudioBitrateRow, customArtworkApiRow, dividerMedia,
                         headerInlineBot, fixUrlAutoInlineBotRow, fixUrlAutoInlineBotSkipMediaPreviewRow, inlineBotRulesRow, dividerInlineBot};
             case 2:
@@ -209,7 +212,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                         regexFiltersEnableInChatsRow, hideProxySponsorChannelRow, dividerPrivacy,
                         headerStory, disableStoriesRow, dividerStory};
             default:
-                return new AbstractConfigCell[]{headerNetwork, enhancedFileLoaderRow, disableSecondAddressRow, showRPCErrorRow, dividerNetwork,
+                return new AbstractConfigCell[]{headerNetwork, enhancedFileLoaderRow, autoResumeDownloadsRow, disableSecondAddressRow, showRPCErrorRow, dividerNetwork,
                         header3, externalStickerCacheRow, externalStickerCacheAutoSyncRow, externalStickerCacheDirNameTypeRow,
                         externalStickerCacheSyncAllRow, externalStickerCacheDeleteAllRow, divider2};
         }
