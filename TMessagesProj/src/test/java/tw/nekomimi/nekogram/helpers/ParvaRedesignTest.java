@@ -98,4 +98,30 @@ public class ParvaRedesignTest {
         assertTrue(two > 60f && two < 90f);
         assertEquals(0f, ParvaRedesign.settleRotation(0f, 16), 0f);
     }
+
+    @Test
+    public void videoMessageLayoutKeepsTelegramWhereItHasItsOwn() {
+        assertTrue(ParvaRedesign.roundLayout(true, true, false, false, false, false));
+        assertFalse("Telegram's default look", ParvaRedesign.roundLayout(false, true, false, false, false, false));
+        assertFalse("not a video message", ParvaRedesign.roundLayout(true, false, false, false, false, false));
+        assertFalse("link preview", ParvaRedesign.roundLayout(true, true, true, false, false, false));
+        assertFalse("open transcription", ParvaRedesign.roundLayout(true, true, false, true, false, false));
+        assertFalse("view once", ParvaRedesign.roundLayout(true, true, false, false, true, false));
+        assertFalse("compact layout", ParvaRedesign.roundLayout(true, true, false, false, false, true));
+    }
+
+    @Test
+    public void ringAtRestPrefersTheDownload() {
+        assertEquals(ParvaRedesign.ROUND_RING_DOWNLOAD, ParvaRedesign.roundRingAtRest(true, true));
+        assertEquals(ParvaRedesign.ROUND_RING_UNWATCHED, ParvaRedesign.roundRingAtRest(false, true));
+        assertEquals(ParvaRedesign.ROUND_RING_TRACK, ParvaRedesign.roundRingAtRest(false, false));
+    }
+
+    @Test
+    public void saveChipOnlyWhereItFits() {
+        assertEquals(106f, ParvaRedesign.saveChipLeft(100f, 60f, 200f, 6f), 0f);
+        // exactly room for the chip and both gaps
+        assertEquals(106f, ParvaRedesign.saveChipLeft(100f, 60f, 172f, 6f), 0f);
+        assertTrue(Float.isNaN(ParvaRedesign.saveChipLeft(100f, 60f, 171f, 6f)));
+    }
 }

@@ -11453,7 +11453,9 @@ public class MessageObject {
         } else if (type == TYPE_SUGGEST_BIRTHDAY) {
             return dp(234);
         } else if (type == TYPE_ROUND_VIDEO) {
-            return AndroidUtilities.roundMessageSize;
+            // [Parva] the redesigned video message has a chip row below its circle (compact layout is not known here)
+            return AndroidUtilities.roundMessageSize + (tw.nekomimi.nekogram.helpers.ParvaRedesign.roundLayout(NekoConfig.parvaRedesign(), true, false,
+                    isVoiceTranscriptionOpen(), isRoundOnce(), false) ? dp(tw.nekomimi.nekogram.helpers.ParvaRedesign.ROUND_ROW_DP) : 0);
         } else if (type == TYPE_EMOJIS) {
             return (fast ? textHeightCached() : textHeight()) + dp(30);
         } else if (type == TYPE_STICKER || type == TYPE_ANIMATED_STICKER) {

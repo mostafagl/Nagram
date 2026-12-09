@@ -987,6 +987,8 @@
     <string name="ParvaPlayerSleepAtEnd">توقف بعد از این آهنگ</string>
     <string name="ParvaPlayerGoToMessage">رفتن به پیام</string>
     <string name="ParvaPlayerShowInChat">مشاهده در گفتگو</string>
+    <string name="ParvaRoundMuted">بی‌صدا • لمس کن</string>
+    <string name="ParvaRoundSave">ذخیره</string>
     <string name="ParvaPlayerQueue">صف پخش</string>
     <string name="ParvaPlayerQueueCount">%1$d آهنگ از این گفتگو</string>
     <string name="ParvaPlayerFilterAll">همه</string>

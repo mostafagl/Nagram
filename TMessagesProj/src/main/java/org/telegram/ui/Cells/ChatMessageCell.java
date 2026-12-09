@@ -688,6 +688,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         default void didPressQuickButton(ChatMessageCell cell, int type) {
         }
 
+        /** [Parva] Whether this chat lets the redesigned video message offer its "save" chip (the menu's rules). */
+        default boolean parvaCanSaveRound(ChatMessageCell cell) {
+            return false;
+        }
+
+        /** [Parva] The video message's "save" chip was tapped: save it to the gallery as the menu would. */
+        default void parvaSaveRound(ChatMessageCell cell) {
+        }
+
         default void didPressSideButton(ChatMessageCell cell) {
         }
 
@@ -4534,6 +4543,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         if (checkReactionsTouchEvent(event)) {
+            return true;
+        }
+
+        if (checkParvaSaveChip(event)) {
             return true;
         }
 
@@ -10010,6 +10023,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     namesOffset += dp(7);
                 }
                 totalHeight = photoHeight + dp(14) + namesOffset + additionHeight;
+                parvaTimeChipLeft = Float.NaN; // measured again where the time chip is drawn
+                if (parvaRoundLayout(messageObject)) {
+                    // [Parva] a chip row below the circle: the duration and time chips follow layoutHeight down into it
+                    totalHeight += dp(tw.nekomimi.nekogram.helpers.ParvaRedesign.ROUND_ROW_DP);
+                }
                 if (messageObject.isVoiceTranscriptionOpen()) {
                     totalHeight += dp(70 - 14);
                 }
@@ -13468,6 +13486,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         drawRoundProgress(canvas);
                     }
+                    if (!playing) {
+                        drawParvaRoundAtRest(canvas, 1f - roundProgressAlpha);
+                    }
                 }
             }
         }
@@ -13918,6 +13939,200 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else {
             return photoImage.getImageY2();
         }
+    }
+
+    // [Parva] redesigned video message: ring at rest, "muted" and transfer chips, and the "save" chip in the row below
+    private final RectF parvaRoundRect = new RectF();
+    private final RectF parvaSaveChipRect = new RectF();
+    private boolean parvaSaveChipVisible, parvaSaveChipPressed;
+    private float parvaTimeChipLeft = Float.NaN;
+    private StaticLayout parvaMutedLayout, parvaSaveLayout, parvaTransferLayout;
+    private String parvaTransferText;
+    private static TextPaint parvaChipPaint, parvaChipBoldPaint;
+
+    private boolean parvaRoundLayout(MessageObject messageObject) {
+        return messageObject != null && tw.nekomimi.nekogram.helpers.ParvaRedesign.roundLayout(tw.nekomimi.nekogram.NekoConfig.parvaRedesign(),
+                messageObject.type == MessageObject.TYPE_ROUND_VIDEO, hasLinkPreview, messageObject.isVoiceTranscriptionOpen(),
+                messageObject.isRoundOnce(), isCompactLayout());
+    }
+
+    private static void parvaChipPaints() {
+        if (parvaChipPaint == null) {
+            parvaChipPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            parvaChipPaint.setTextSize(dp(12));
+            xyz.nextalone.nagram.font.CustomFonts.apply(parvaChipPaint);
+            parvaChipBoldPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            parvaChipBoldPaint.setTextSize(dp(13));
+            parvaChipBoldPaint.setTypeface(AndroidUtilities.bold());
+        }
+    }
+
+    private static StaticLayout parvaLine(CharSequence text, TextPaint paint) {
+        return new StaticLayout(text, paint, (int) Math.ceil(Layout.getDesiredWidth(text, paint)) + 1, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
+    }
+
+    /** The video message's ring while it is not playing, plus the "muted" chip on it or the transfer chip beside it. */
+    private void drawParvaRoundAtRest(Canvas canvas, float alpha) {
+        if (!parvaRoundLayout(currentMessageObject)) {
+            return;
+        }
+        alpha *= 1f - getVideoTranscriptionProgress();
+        if (alpha <= 0f) {
+            return;
+        }
+        parvaChipPaints();
+        final boolean transferring = buttonState == 1 || miniButtonState == 1;
+        final boolean unwatched = !currentMessageObject.isOutOwner() && currentMessageObject.isContentUnread();
+        final int mode = tw.nekomimi.nekogram.helpers.ParvaRedesign.roundRingAtRest(transferring, unwatched);
+        final float progress = radialProgress.getProgress();
+        parvaRoundRect.set(photoImage.getImageX() + AndroidUtilities.dpf2(1.5f), photoImage.getImageY() + AndroidUtilities.dpf2(1.5f),
+                photoImage.getImageX2() - AndroidUtilities.dpf2(1.5f), photoImage.getImageY2() - AndroidUtilities.dpf2(1.5f));
+        final int accent = getThemedColor(Theme.key_chat_inAudioSeekbarFill);
+        if (tw.nekomimi.nekogram.ui.ParvaMediaDraw.drawRoundAtRest(canvas, parvaRoundRect, mode, progress, accent, alpha)) {
+            invalidate();
+        }
+        final int textColor = getThemedColor(Theme.key_chat_serviceText);
+        if (mode == tw.nekomimi.nekogram.helpers.ParvaRedesign.ROUND_RING_UNWATCHED && autoPlayingMedia) {
+            // it plays muted in the chat until it is tapped
+            if (parvaMutedLayout == null) {
+                parvaMutedLayout = parvaLine(LocaleController.getString(R.string.ParvaRoundMuted), parvaChipPaint);
+            }
+            final float icon = dp(14), pad = dp(9);
+            final float w = pad + icon + dp(5) + parvaMutedLayout.getWidth() + pad, h = dp(24);
+            final float left = photoImage.getCenterX() - w / 2f, top = photoImage.getImageY2() - dp(14) - h;
+            AndroidUtilities.rectTmp.set(left, top, left + w, top + h);
+            Theme.chat_docBackPaint.setColor(0x8c000000);
+            Theme.chat_docBackPaint.setAlpha((int) (0x8c * alpha));
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, h / 2f, h / 2f, Theme.chat_docBackPaint);
+            final Drawable mute = getContext().getResources().getDrawable(R.drawable.media_mute).mutate();
+            mute.setColorFilter(new android.graphics.PorterDuffColorFilter(0xffffffff, android.graphics.PorterDuff.Mode.SRC_IN));
+            mute.setAlpha((int) (255 * alpha));
+            mute.setBounds((int) (left + pad), (int) (top + (h - icon) / 2f), (int) (left + pad + icon), (int) (top + (h + icon) / 2f));
+            mute.draw(canvas);
+            parvaChipPaint.setColor(0xffffffff);
+            parvaChipPaint.setAlpha((int) (255 * alpha));
+            canvas.save();
+            canvas.translate(left + pad + icon + dp(5), top + (h - parvaMutedLayout.getHeight()) / 2f);
+            parvaMutedLayout.draw(canvas);
+            canvas.restore();
+        } else if (mode == tw.nekomimi.nekogram.helpers.ParvaRedesign.ROUND_RING_DOWNLOAD) {
+            // how far it is, beside the circle (on the side away from the screen edge)
+            final long total = documentAttach != null ? documentAttach.size : 0;
+            final String percent = (int) (progress * 100) + "%";
+            final String sizes = total > 0 && currentMessageObject.loadedFileSize > 0
+                    ? AndroidUtilities.formatFileSize(Math.min(total, currentMessageObject.loadedFileSize)) + " / " + AndroidUtilities.formatFileSize(total) : null;
+            final String key = percent + "|" + sizes;
+            if (parvaTransferLayout == null || !key.equals(parvaTransferText)) {
+                parvaTransferText = key;
+                parvaTransferLayout = parvaLine(sizes != null ? sizes : "", parvaChipPaint);
+            }
+            final float pad = dp(10);
+            final float w = Math.max(parvaChipBoldPaint.measureText(percent), parvaTransferLayout.getWidth()) + pad * 2;
+            final float h = sizes != null ? dp(46) : dp(28);
+            final boolean right = !currentMessageObject.isOutOwner();
+            final float left = right ? photoImage.getImageX2() + dp(10) : photoImage.getImageX() - dp(10) - w;
+            if (left < 0 || left + w > getWidth()) {
+                return;
+            }
+            final float top = photoImage.getCenterY() - h / 2f;
+            AndroidUtilities.rectTmp.set(left, top, left + w, top + h);
+            applyServiceShaderMatrix();
+            final Paint bg = getThemedPaint(Theme.key_paint_chatActionBackground);
+            final int oldAlpha = bg.getAlpha();
+            bg.setAlpha((int) (oldAlpha * alpha));
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(12), dp(12), bg);
+            bg.setAlpha(oldAlpha);
+            parvaChipBoldPaint.setColor(textColor);
+            parvaChipBoldPaint.setAlpha((int) (255 * alpha));
+            canvas.drawText(percent, left + pad, top + dp(sizes != null ? 19 : 19), parvaChipBoldPaint);
+            if (sizes != null) {
+                parvaChipPaint.setColor(textColor);
+                parvaChipPaint.setAlpha((int) (190 * alpha));
+                canvas.save();
+                canvas.translate(left + pad, top + dp(24));
+                parvaTransferLayout.draw(canvas);
+                canvas.restore();
+            }
+            invalidate();
+        }
+    }
+
+    /** The "save" chip after the duration chip, in the row below a redesigned video message. */
+    private void drawParvaSaveChip(Canvas canvas, RectF durationChip, boolean playing) {
+        parvaSaveChipVisible = false;
+        if (playing || !parvaRoundLayout(currentMessageObject) || delegate == null || getVideoTranscriptionProgress() > 0f
+                || !(currentMessageObject.mediaExists || currentMessageObject.attachPathExists) || !delegate.parvaCanSaveRound(this)) {
+            return;
+        }
+        if (Float.isNaN(parvaTimeChipLeft)) {
+            invalidate();
+            return;
+        }
+        parvaChipPaints();
+        if (parvaSaveLayout == null) {
+            parvaSaveLayout = parvaLine(LocaleController.getString(R.string.ParvaRoundSave), parvaChipPaint);
+        }
+        final float icon = dp(13), pad = dp(7);
+        final float w = pad + parvaSaveLayout.getWidth() + dp(4) + icon + pad;
+        final float left = tw.nekomimi.nekogram.helpers.ParvaRedesign.saveChipLeft(durationChip.right, w, parvaTimeChipLeft, dp(6));
+        if (Float.isNaN(left)) {
+            return;
+        }
+        parvaSaveChipRect.set(left, durationChip.top, left + w, durationChip.bottom);
+        parvaSaveChipVisible = true;
+        final Paint bg = getThemedPaint(Theme.key_paint_chatActionBackground);
+        final int oldAlpha = bg.getAlpha();
+        bg.setAlpha((int) (oldAlpha * timeAlpha * (parvaSaveChipPressed ? 0.8f : 0.5f)));
+        canvas.drawRoundRect(parvaSaveChipRect, dp(6), dp(6), bg);
+        bg.setAlpha(oldAlpha);
+        final int color = ColorUtils.blendARGB(getThemedColor(Theme.key_chat_serviceText), 0xff8fd0ff, 0.6f);
+        parvaChipPaint.setColor(color);
+        parvaChipPaint.setAlpha((int) (255 * timeAlpha));
+        canvas.save();
+        canvas.translate(left + pad, parvaSaveChipRect.centerY() - parvaSaveLayout.getHeight() / 2f);
+        parvaSaveLayout.draw(canvas);
+        canvas.restore();
+        final Drawable download = getContext().getResources().getDrawable(R.drawable.msg_download).mutate();
+        download.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+        download.setAlpha((int) (255 * timeAlpha));
+        final float ix = left + pad + parvaSaveLayout.getWidth() + dp(4);
+        download.setBounds((int) ix, (int) (parvaSaveChipRect.centerY() - icon / 2f), (int) (ix + icon), (int) (parvaSaveChipRect.centerY() + icon / 2f));
+        download.draw(canvas);
+    }
+
+    private boolean checkParvaSaveChip(MotionEvent event) {
+        if (!parvaSaveChipVisible || delegate == null) {
+            parvaSaveChipPressed = false;
+            return false;
+        }
+        final float x = getEventX(event), y = getEventY(event);
+        AndroidUtilities.rectTmp.set(parvaSaveChipRect);
+        AndroidUtilities.rectTmp.inset(-dp(4), -dp(8));
+        final boolean inside = AndroidUtilities.rectTmp.contains(x, y);
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (!inside) {
+                return false;
+            }
+            parvaSaveChipPressed = true;
+            invalidate();
+            return true;
+        }
+        if (!parvaSaveChipPressed) {
+            return false;
+        }
+        if (action == MotionEvent.ACTION_UP) {
+            parvaSaveChipPressed = false;
+            invalidate();
+            if (inside) {
+                playSoundEffect(SoundEffectConstants.CLICK);
+                delegate.parvaSaveRound(this);
+            }
+        } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_MOVE && !inside) {
+            parvaSaveChipPressed = false;
+            invalidate();
+        }
+        return true;
     }
 
     private float parvaVoiceMorph, parvaVoiceRotation;
@@ -22442,6 +22657,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             float y1 = timeY - dp(23);
             float timeHeight = Math.max(dp(17), Theme.chat_timePaint.getTextSize() + dp(5));
             rect.set(x1 - offsetX, y1, offsetX + x1 + timeWidth + dp((bigRadius ? 12 : 8) + (currentMessageObject.isOutOwner() ? 20 + (currentMessageObject.type == MessageObject.TYPE_EMOJIS ? 4 : 0) : 0)), y1 + timeHeight);
+            if (documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND) {
+                parvaTimeChipLeft = rect.left;
+            }
 
             if (groupMedia != null) {
                 groupMedia.drawBlurRect(canvas, rect, r, .5f * timeAlpha * alpha);
@@ -23780,6 +23998,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     darkenPaint.setAlpha(oldAlpha2);
                 }
                 bgPaint.setAlpha(oldAlpha);
+                drawParvaSaveChip(canvas, rect, playing);
 
                 boolean showPlayingDrawable = playing || !currentMessageObject.isContentUnread();
 

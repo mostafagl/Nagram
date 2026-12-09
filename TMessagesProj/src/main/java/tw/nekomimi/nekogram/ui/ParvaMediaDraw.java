@@ -112,15 +112,7 @@ public final class ParvaMediaDraw {
         final float sweepAngle = 360f * progress;
 
         // gradient arc, starting at the top like Telegram's
-        if (sweep == null || sweepX != cx || sweepY != cy || sweepColor != accent) {
-            sweep = new SweepGradient(cx, cy, new int[]{accent, ColorUtils.blendARGB(accent, VIOLET, 0.65f), accent}, new float[]{0f, 0.5f, 1f});
-            matrix.setRotate(-90f, cx, cy);
-            sweep.setLocalMatrix(matrix);
-            sweepX = cx;
-            sweepY = cy;
-            sweepColor = accent;
-        }
-        stroke.setShader(sweep);
+        stroke.setShader(sweep(cx, cy, accent));
         stroke.setAlpha((int) (255 * alpha));
         canvas.drawArc(rect, -90f, sweepAngle, false, stroke);
         stroke.setShader(null);
@@ -149,5 +141,56 @@ public final class ParvaMediaDraw {
         fill.setColor(ColorUtils.setAlphaComponent(0xffffffff, (int) (255 * alpha)));
         canvas.drawCircle(hx, hy, dp(3.2f), fill);
         return animate;
+    }
+
+    private static SweepGradient sweep(float cx, float cy, int accent) {
+        if (sweep == null || sweepX != cx || sweepY != cy || sweepColor != accent) {
+            sweep = new SweepGradient(cx, cy, new int[]{accent, ColorUtils.blendARGB(accent, VIOLET, 0.65f), accent}, new float[]{0f, 0.5f, 1f});
+            matrix.setRotate(-90f, cx, cy);
+            sweep.setLocalMatrix(matrix);
+            sweepX = cx;
+            sweepY = cy;
+            sweepColor = accent;
+        }
+        return sweep;
+    }
+
+    /**
+     * The ring of a video message that is not playing (same place and width as the playing ring, so the two
+     * cross-fade): a faint track; a gradient ring that breathes slowly while it is not watched yet; or the
+     * download's arc over the track.
+     *
+     * @return true while it animates, so the caller keeps redrawing
+     */
+    public static boolean drawRoundAtRest(Canvas canvas, RectF rect, int mode, float progress, int accent, float alpha) {
+        if (alpha <= 0f) {
+            return false;
+        }
+        final float cx = rect.centerX(), cy = rect.centerY();
+        stroke.setShader(null);
+        if (mode == ParvaRedesign.ROUND_RING_UNWATCHED) {
+            final boolean animate = motionAllowed();
+            final float t = animate ? (SystemClock.uptimeMillis() % 2400L) / 2400f : 0f;
+            final float breath = animate ? (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2)) : 1f;
+            stroke.setStrokeWidth(dp(5));
+            stroke.setColor(ColorUtils.setAlphaComponent(accent, (int) (255 * alpha * (0.10f + 0.14f * breath))));
+            tmp.set(rect);
+            tmp.inset(-dp(4.5f), -dp(4.5f));
+            canvas.drawOval(tmp, stroke);
+            stroke.setStrokeWidth(dp(3.5f));
+            stroke.setShader(sweep(cx, cy, accent));
+            stroke.setAlpha((int) (255 * alpha * (0.75f + 0.25f * breath)));
+            canvas.drawOval(rect, stroke);
+            stroke.setShader(null);
+            return animate;
+        }
+        stroke.setStrokeWidth(dp(3.5f));
+        stroke.setColor(ColorUtils.setAlphaComponent(0xffffffff, (int) (255 * alpha * 0.18f)));
+        canvas.drawOval(rect, stroke);
+        if (mode == ParvaRedesign.ROUND_RING_DOWNLOAD) {
+            stroke.setColor(ColorUtils.setAlphaComponent(accent, (int) (255 * alpha)));
+            canvas.drawArc(rect, -90f, 360f * Math.max(0.02f, Math.min(1f, progress)), false, stroke);
+        }
+        return false;
     }
 }

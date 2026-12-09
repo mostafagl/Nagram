@@ -11655,11 +11655,44 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
-    private static CharSequence selectedMessagesCountText(int count) {
-        return tw.nekomimi.nekogram.NekoConfig.parvaRedesign()
-                // a no-break space keeps "128" and "messages" together on one measured line
-                ? LocaleController.formatString(count == 1 ? R.string.ParvaSelectedMessages_one : R.string.ParvaSelectedMessages_other, count).replace(' ', '\u00A0')
-                : LocaleController.formatPluralString("MessagesSelected", count);
+    private CharSequence selectedMessagesCountText(int count) {
+        if (!tw.nekomimi.nekogram.NekoConfig.parvaRedesign()) {
+            return LocaleController.formatPluralString("MessagesSelected", count);
+        }
+        // "128 messages": the number large and bold, the word smaller and dimmer (a no-break space keeps them on one
+        // measured line). When even that does not fit the pill, only the number is shown: it is never cut.
+        final String full = LocaleController.formatString(count == 1 ? R.string.ParvaSelectedMessages_one : R.string.ParvaSelectedMessages_other, count).replace(' ', '\u00A0');
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(full);
+        final int color = getThemedColor(Theme.key_actionBarActionModeDefaultIcon);
+        int numberStart = -1, numberEnd = -1;
+        for (int i = 0; i < full.length(); i++) {
+            if (Character.isDigit(full.charAt(i))) {
+                if (numberStart < 0) numberStart = i;
+                numberEnd = i + 1;
+            } else if (numberStart >= 0) {
+                break;
+            }
+        }
+        if (numberStart < 0) {
+            return full;
+        }
+        if (numberStart > 0) {
+            styleCountWord(text, 0, numberStart, color);
+        }
+        if (numberEnd < full.length()) {
+            styleCountWord(text, numberEnd, full.length(), color);
+        }
+        final AnimatedTextView view = selectedMessagesCountTextView;
+        if (view != null && view.getWidth() > 0
+                && android.text.Layout.getDesiredWidth(text, view.getPaint()) > view.getWidth() - view.getPaddingLeft() - view.getPaddingRight() - dp(16)) {
+            return full.substring(numberStart, numberEnd);
+        }
+        return text;
+    }
+
+    private static void styleCountWord(android.text.SpannableStringBuilder text, int start, int end, int color) {
+        text.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new android.text.style.ForegroundColorSpan(androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0xa6)), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private void hideTagSelector() {
@@ -42185,6 +42218,32 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private class ChatMessageCellDelegate implements ChatMessageCell.ChatMessageCellDelegate {
+        @Override
+        public boolean parvaCanSaveRound(ChatMessageCell cell) {
+            final MessageObject message = cell.getMessageObject();
+            if (message == null || !message.isRoundVideo() || currentEncryptedChat != null || chatMode == MODE_SCHEDULED) {
+                return false;
+            }
+            // the same rule as the menu's "Save to gallery" for a video message; the file check is the cell's
+            final boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
+            final boolean noforwardsOverride = noforwards && !NekoXConfig.disableFlagSecure && !NaConfig.INSTANCE.getForceCopy().Bool();
+            return tw.nekomimi.nekogram.helpers.RoundVideoSave.canOffer(true, noforwardsOverride || message.needDrawBluredPreview(), true);
+        }
+
+        @Override
+        public void parvaSaveRound(ChatMessageCell cell) {
+            final MessageObject message = cell.getMessageObject();
+            if (message == null || getParentActivity() == null || !parvaCanSaveRound(cell) || roundVideoPath(message) == null) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
+                return;
+            }
+            saveMessageToGallery(message);
+            BulletinFactory.of(ChatActivity.this).createDownloadBulletin(BulletinFactory.FileType.VIDEO, themeDelegate).show();
+        }
+
         @Override
         public boolean isReplyOrSelf() {
             return UserObject.isReplyUser(currentUser) || UserObject.isUserSelf(currentUser);

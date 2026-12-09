@@ -15,6 +15,37 @@ public final class ParvaRedesign {
         return redesign && !hasLinkPreview;
     }
 
+    /** Height of the chip row the redesigned video message gets below its circle (duration, time, save). */
+    public static final int ROUND_ROW_DP = 30;
+
+    /**
+     * Whether a video message uses the redesigned layout: its time and duration chips move into a row below
+     * the circle, which gets a ring at rest too. Telegram keeps its own layout for an open transcription (the
+     * video shrinks to a thumbnail), view-once video messages, link previews and the compact chat layout.
+     */
+    public static boolean roundLayout(boolean redesign, boolean isRound, boolean hasLinkPreview, boolean transcriptionOpen,
+                                      boolean viewOnce, boolean compact) {
+        return redesign && isRound && !hasLinkPreview && !transcriptionOpen && !viewOnce && !compact;
+    }
+
+    public static final int ROUND_RING_TRACK = 0, ROUND_RING_UNWATCHED = 1, ROUND_RING_DOWNLOAD = 2;
+
+    /** What the ring of a video message shows while it is not playing: a running download wins over "not watched". */
+    public static int roundRingAtRest(boolean downloading, boolean unwatched) {
+        if (downloading) return ROUND_RING_DOWNLOAD;
+        if (unwatched) return ROUND_RING_UNWATCHED;
+        return ROUND_RING_TRACK;
+    }
+
+    /**
+     * Left edge of the save chip in the chip row, or NaN when it does not fit: it follows the duration chip and
+     * must leave a gap before the time chip.
+     */
+    public static float saveChipLeft(float durationChipRight, float chipWidth, float timeChipLeft, float gap) {
+        final float left = durationChipRight + gap;
+        return left + chipWidth + gap <= timeChipLeft ? left : Float.NaN;
+    }
+
     /** The download ring and the border that traces a photo or video as it downloads. */
     public static boolean mediaTrace(boolean redesign, boolean grouped, boolean hiddenPreview, boolean secretChat) {
         return redesign && !grouped && !hiddenPreview && !secretChat;

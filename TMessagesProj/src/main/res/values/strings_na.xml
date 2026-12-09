@@ -941,6 +941,8 @@
     <string name="ParvaPlayerSleepAtEnd">Pause after this track</string>
     <string name="ParvaPlayerGoToMessage">Go to message</string>
     <string name="ParvaPlayerShowInChat">Show in chat</string>
+    <string name="ParvaRoundMuted">Muted • tap</string>
+    <string name="ParvaRoundSave">Save</string>
     <string name="ParvaPlayerQueue">Queue</string>
     <string name="ParvaPlayerQueueCount">%1$d songs from this chat</string>
     <string name="ParvaPlayerFilterAll">All</string>
