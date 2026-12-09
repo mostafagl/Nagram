@@ -917,8 +917,10 @@
     <string name="ParvaClearEverything">All of the above</string>
     <string name="ParvaClearOnlineHistoryAsk">Delete the recorded online / offline history of all contacts on this account?</string>
     <string name="ParvaClearEverythingAsk">Delete the changes log, the archived photos and the online history of this account? Telegram itself is not affected.</string>
-    <string name="ParvaMusicTelegramDefault">Telegram\'s default music view</string>
-    <string name="ParvaMusicTelegramDefaultInfo">Show music messages and the player exactly as in Telegram, without Parvagram\'s transfer details, bitrate and equalizer.</string>
+    <string name="ParvaSelectedMessages_one">%d message</string>
+    <string name="ParvaSelectedMessages_other">%d messages</string>
+    <string name="ParvaMusicTelegramDefault">Telegram\'s default look</string>
+    <string name="ParvaMusicTelegramDefaultInfo">Show music and the player, voice messages, photos and videos, video messages and the selection bar exactly as in Telegram. Saving video messages, the sleep timer, playback speed and your font are not affected.</string>
     <string name="ParvaMusicTransferInfo">Music download and upload details</string>
     <string name="ParvaMusicTransferInfoInfo">While a song downloads or uploads, show how much is done, the percent and the speed; otherwise its size and bitrate.</string>
     <string name="ParvaMusicDownloading">Downloading %1$s</string>
@@ -936,6 +938,7 @@
     <string name="ParvaPlayerSleepEndOfTrack">End of this track</string>
     <string name="ParvaPlayerSleepAtEnd">Pause after this track</string>
     <string name="ParvaPlayerGoToMessage">Go to message</string>
+    <string name="ParvaPlayerShowInChat">Show in chat</string>
     <string name="ParvaPlayerQueue">Queue</string>
     <string name="ParvaPlayerQueueCount">%1$d songs from this chat</string>
     <string name="ParvaPlayerFilterAll">All</string>

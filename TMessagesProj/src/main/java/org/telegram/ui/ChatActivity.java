@@ -11539,6 +11539,10 @@ public class ChatActivity extends BaseFragment implements
         selectedMessagesCountTextView.setEllipsizeByGradient(true);
         selectedMessagesCountTextView.setRightPadding(dp(8));
         selectedMessagesCountTextView.getDrawable().setOverrideFullWidth(dp(300));
+        if (tw.nekomimi.nekogram.NekoConfig.parvaRedesign()) {
+            // "12 messages", centered in the free space instead of "12 Selected" pushed to a side
+            selectedMessagesCountTextView.setGravity(Gravity.CENTER);
+        }
         actionMode.addView(selectedMessagesCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, 85, 0, 5, 0));
         actionMode.setOnLayoutListener(actionBar::invalidate);
 
@@ -11558,7 +11562,9 @@ public class ChatActivity extends BaseFragment implements
         if (currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool()) {
             actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
         }
-        final boolean noQuoteForwardInActionBar = currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !NaConfig.INSTANCE.getDisableActionBarButtonForwardNoQuote().Bool();
+        final boolean noQuoteForwardInActionBar = currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !NaConfig.INSTANCE.getDisableActionBarButtonForwardNoQuote().Bool()
+                // the redesigned bar keeps room for the count: quote-free forward is in the ⋮ menu instead
+                && !tw.nekomimi.nekogram.NekoConfig.parvaRedesign();
         if (noQuoteForwardInActionBar) {
             actionModeViews.add(actionMode.addItemWithWidth(nkbtn_forward_noquote, R.drawable.msg_forward_noquote, dp(48), LocaleController.getString(R.string.NoQuoteForward)));
         }
@@ -11613,6 +11619,12 @@ public class ChatActivity extends BaseFragment implements
         if (doShrinkActionBarItems) {
             actionMode.getItem(nkactionbarbtn_reply).setVisibility(View.GONE);
         }
+    }
+
+    private static CharSequence selectedMessagesCountText(int count) {
+        return tw.nekomimi.nekogram.NekoConfig.parvaRedesign()
+                ? LocaleController.formatString(count == 1 ? R.string.ParvaSelectedMessages_one : R.string.ParvaSelectedMessages_other, count)
+                : LocaleController.formatPluralString("MessagesSelected", count);
     }
 
     private void hideTagSelector() {
@@ -12857,6 +12869,7 @@ public class ChatActivity extends BaseFragment implements
             };
             pinnedMessageTextView[a].setTextSize(14);
             ThemeBind.textColor(pinnedMessageTextView[a], Theme.key_chat_topPanelMessage, getResourceProvider());
+            xyz.nextalone.nagram.font.CustomFonts.apply(pinnedMessageTextView[a]);
             pinnedMessageView.addView(pinnedMessageTextView[a], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 18, Gravity.TOP | Gravity.LEFT, 23, 25.3f, 44 + possibleLeftMarginDp, 0));
 
             pinnedMessageButton[a] = new PinnedMessageButton(getContext());
@@ -21688,7 +21701,7 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             if (selectedMessagesCountTextView != null && (selectedMessagesIds[0].size() != 0 || selectedMessagesIds[1].size() != 0)) {
-                selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), true);
+                selectedMessagesCountTextView.setText(selectedMessagesCountText(selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), true);
             }
         } else {
             int size = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
@@ -35313,7 +35326,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (selectedMessagesCountTextView != null) {
-            selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), false);
+            selectedMessagesCountTextView.setText(selectedMessagesCountText(selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), false);
         }
         updateVisibleRows();
         if (chatActivityEnterView != null) {
@@ -36110,7 +36123,20 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
         }
-        MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
+        MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() || messageObject.isRoundVideo() ? 1 : 0, null, null);
+    }
+
+    /** The downloaded file of a video message, or null while it is not on the device. */
+    private String roundVideoPath(MessageObject messageObject) {
+        if (messageObject == null || !messageObject.isRoundVideo()) {
+            return null;
+        }
+        final String attach = messageObject.messageOwner.attachPath;
+        if (!TextUtils.isEmpty(attach) && new File(attach).exists()) {
+            return attach;
+        }
+        final File f = FileLoader.getInstance(currentAccount).getPathToMessage(messageObject.messageOwner);
+        return f != null && f.exists() && f.length() > 0 ? f.getPath() : null;
     }
 
     public MessageObject getMessageForTranslate() {
@@ -36274,7 +36300,7 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     saveMessageToGallery(selectedObject);
                     if (getParentActivity() != null) {
-                        BulletinFactory.of(this).createDownloadBulletin(selectedObject.isLivePhoto() ? BulletinFactory.FileType.LIVEPHOTO : (selectedObject.isVideo() ? BulletinFactory.FileType.VIDEO : BulletinFactory.FileType.PHOTO), themeDelegate).show();
+                        BulletinFactory.of(this).createDownloadBulletin(selectedObject.isLivePhoto() ? BulletinFactory.FileType.LIVEPHOTO : (selectedObject.isVideo() || selectedObject.isRoundVideo() ? BulletinFactory.FileType.VIDEO : BulletinFactory.FileType.PHOTO), themeDelegate).show();
                     }
                 }
                 break;
@@ -36566,7 +36592,18 @@ public class ChatActivity extends BaseFragment implements
                 boolean isMusic = selectedObject.isMusic();
                 boolean isDocument = selectedObject.isDocument();
 
-                if (selectedObject.isPoll()) {
+                if (selectedObject.isRoundVideo()) {
+                    // video messages have no file name, which the downloads saver needs
+                    final String roundPath = roundVideoPath(selectedObject);
+                    if (roundPath != null) {
+                        MediaController.saveFile(roundPath, getParentActivity(), 2,
+                                tw.nekomimi.nekogram.helpers.RoundVideoSave.fileName(selectedObject.messageOwner.date, java.util.TimeZone.getDefault()), "video/mp4", uri -> {
+                                    if (getParentActivity() != null && fragmentView != null) {
+                                        BulletinFactory.of(this).createDownloadBulletin(BulletinFactory.FileType.VIDEO, themeDelegate).show();
+                                    }
+                                });
+                    }
+                } else if (selectedObject.isPoll()) {
                     final TLRPC.Message omsg = selectedObject.messageOwner;
                     TLRPC.TL_messageMediaPoll mediaPoll = (TLRPC.TL_messageMediaPoll) omsg.media;
 
@@ -50168,6 +50205,13 @@ public class ChatActivity extends BaseFragment implements
                                     icons.add(R.drawable.msg_addbot);
                                 }
                             }
+                        } else if (tw.nekomimi.nekogram.helpers.RoundVideoSave.canOffer(selectedObject.isRoundVideo(), noforwardsOrPaidMedia, roundVideoPath(selectedObject) != null)) {
+                            items.add(LocaleController.getString(R.string.SaveToGallery));
+                            options.add(OPTION_SAVE_TO_GALLERY);
+                            icons.add(R.drawable.msg_gallery);
+                            items.add(LocaleController.getString(R.string.SaveToDownloads));
+                            options.add(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
+                            icons.add(R.drawable.msg_download);
                         } else if (selectedObject.isMusic() && !noforwardsOrPaidMedia) {
                             items.add(LocaleController.getString(R.string.SaveToMusic));
                             options.add(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);

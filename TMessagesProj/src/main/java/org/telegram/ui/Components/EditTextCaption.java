@@ -107,6 +107,8 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
     public EditTextCaption(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        // The chosen app font also applies to captions (attach, photo editor), not just the chat input.
+        xyz.nextalone.nagram.font.CustomFonts.apply(this);
         quoteColor = themedQuoteColor = Theme.getColor(Theme.key_chat_inQuote, resourcesProvider);
         addTextChangedListener(new TextWatcher() {
             @Override

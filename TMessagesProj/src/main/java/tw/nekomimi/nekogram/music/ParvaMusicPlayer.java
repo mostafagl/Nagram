@@ -181,6 +181,9 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         content.setWillNotDraw(false);
         containerView = content;
         containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
+        // The queue list must not drag the whole player: its nested scroll would otherwise reach the
+        // sheet when the list is at its top. Dragging down there closes only the queue (QueuePanel).
+        setAllowNestedScroll(false);
 
         // top bar: close, "playing from", menu
         final FrameLayout top = new FrameLayout(context);
@@ -311,7 +314,10 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         timerPill = pillText(context);
         timerPill.setOnClickListener(this::showSleepTimer);
         goPill = pillText(context);
-        goPill.setText("↗ " + LocaleController.getString(R.string.ParvaPlayerGoToMessage));
+        goPill.setText(LocaleController.getString(R.string.ParvaPlayerGoToMessage));
+        setIcon(speedPill, R.drawable.msg_speed, 0xfff1e6ef);
+        setIcon(timerPill, R.drawable.msg_timer, 0xfff1e6ef);
+        setIcon(goPill, R.drawable.msg_message, 0xfff1e6ef);
         goPill.setOnClickListener(v -> goToMessage());
         content.addView(speedPill);
         content.addView(timerPill);
@@ -525,9 +531,11 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         speedPill.setText(LocaleController.formatString(R.string.ParvaPlayerSpeed, String.format(Locale.US, "%s×", trim(speed))));
         final long left = SleepTimer.remainingMinutes();
         final boolean atEnd = SleepTimer.atEndOfTrack();
-        timerPill.setText("⏾ " + (atEnd ? LocaleController.getString(R.string.ParvaPlayerSleepAtEnd)
+        timerPill.setText((atEnd ? LocaleController.getString(R.string.ParvaPlayerSleepAtEnd)
                 : left > 0 ? LocaleController.formatString(R.string.ParvaPlayerSleepIn, (int) left) : LocaleController.getString(R.string.ParvaPlayerSleepTimer)));
-        timerPill.setTextColor(atEnd || left > 0 ? ACCENT_TEXT : 0xfff1e6ef);
+        final int timerColor = atEnd || left > 0 ? ACCENT_TEXT : 0xfff1e6ef;
+        timerPill.setTextColor(timerColor);
+        setIcon(timerPill, R.drawable.msg_timer, timerColor);
     }
 
     private static String trim(float speed) {
@@ -586,7 +594,10 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
     }
 
     private void goToMessage() {
-        final MessageObject message = MediaController.getInstance().getPlayingMessageObject();
+        goToMessage(MediaController.getInstance().getPlayingMessageObject());
+    }
+
+    private void goToMessage(MessageObject message) {
         if (message == null || parentActivity == null) return;
         if (UserConfig.selectedAccount != currentAccount) {
             parentActivity.switchToAccount(currentAccount, true);
@@ -622,6 +633,40 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
             dismiss();
             AndroidUtilities.runOnUIThread(() -> new AudioPlayerAlert(parentActivity, resourcesProvider).show(), 220);
         });
+        options.setDrawScrim(false);
+        options.show();
+    }
+
+    /** Forwarding and saving are offered only where Telegram allows them (no protected content). */
+    static boolean canShare(int account, MessageObject message) {
+        if (message == null || message.messageOwner == null || message.messageOwner.noforwards) return false;
+        final long did = message.getDialogId();
+        return !(did < 0 && MessagesController.getInstance(account).isChatNoForwardsWithOverride(-did));
+    }
+
+    /** Long press on a queue track: see it in the chat, forward it, save it to Music. */
+    private void showTrackMenu(View anchor, MessageObject message) {
+        if (message == null) return;
+        final ItemOptions options = ItemOptions.makeOptions(content, anchor);
+        options.add(R.drawable.msg_message, LocaleController.getString(R.string.ParvaPlayerShowInChat), () -> goToMessage(message));
+        if (canShare(currentAccount, message)) {
+            options.add(R.drawable.msg_forward, LocaleController.getString(R.string.Forward), () -> {
+                final org.telegram.ui.Components.ShareAlert alert = org.telegram.ui.Components.ShareAlert.createShareAlert(getContext(), message, null, false, null, false);
+                alert.show();
+            });
+            if (isSaved(currentAccount, message)) {
+                options.add(R.drawable.msg_download, LocaleController.getString(R.string.SaveToMusic), () -> {
+                    final ArrayList<MessageObject> list = new ArrayList<>();
+                    list.add(message);
+                    MediaController.saveFilesFromMessages(parentActivity != null ? parentActivity : getContext(), org.telegram.messenger.AccountInstance.getInstance(currentAccount), list, count -> {
+                        if (count > 0) {
+                            org.telegram.ui.Components.BulletinFactory.of(content, resourcesProvider)
+                                    .createDownloadBulletin(org.telegram.ui.Components.BulletinFactory.FileType.AUDIOS, count, resourcesProvider).show();
+                        }
+                    });
+                });
+            }
+        }
         options.setDrawScrim(false);
         options.show();
     }
@@ -677,8 +722,24 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
         view.setTextColor(color);
         view.setSingleLine(true);
         view.setEllipsize(TextUtils.TruncateAt.END);
-        if (bold) view.setTypeface(AndroidUtilities.bold());
+        if (bold) {
+            view.setTypeface(AndroidUtilities.bold());
+        } else {
+            xyz.nextalone.nagram.font.CustomFonts.apply(view);
+        }
         return view;
+    }
+
+    /**
+     * A small tinted icon before the label. Real drawables instead of text glyphs such as ⏾: those
+     * are missing from many fonts (Vazirmatn among them) and showed up as nothing.
+     */
+    static void setIcon(TextView view, int res, int color) {
+        final android.graphics.drawable.Drawable icon = view.getContext().getResources().getDrawable(res).mutate();
+        icon.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+        icon.setBounds(0, 0, dp(16), dp(16));
+        view.setCompoundDrawablesRelative(icon, null, null, null);
+        view.setCompoundDrawablePadding(dp(5));
     }
 
     private static GradientDrawable pill(int color) {
@@ -986,7 +1047,7 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
             super(context);
             setOrientation(VERTICAL);
             setWillNotDraw(false);
-            background.setColor(0xd9101420);
+            background.setColor(0xff101420);
 
             final LinearLayout header = new LinearLayout(context);
             header.setOrientation(VERTICAL);
@@ -1007,7 +1068,8 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
             chips.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             allChip = chip(context, LocaleController.getString(R.string.ParvaPlayerFilterAll));
             savedChip = chip(context, LocaleController.getString(R.string.ParvaPlayerFilterSaved));
-            downloadChip = chip(context, "↓ " + LocaleController.getString(R.string.ParvaPlayerDownloadAll));
+            downloadChip = chip(context, LocaleController.getString(R.string.ParvaPlayerDownloadAll));
+            setIcon(downloadChip, R.drawable.msg_download, SUB);
             allChip.setOnClickListener(v -> setFilter(FILTER_ALL));
             savedChip.setOnClickListener(v -> setFilter(FILTER_SAVED));
             downloadChip.setOnClickListener(v -> downloadAll());
@@ -1043,6 +1105,41 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
                 setTranslationY(expanded ? expandedTop : collapsedTop);
             }
             listView.setPadding(0, 0, 0, dp(12) + (expanded ? 0 : collapsedTop));
+        }
+
+        private float interceptDownY;
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent event) {
+            if (!expanded) return false;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    interceptDownY = event.getRawY();
+                    break;
+                case MotionEvent.ACTION_MOVE: {
+                    final float dy = event.getRawY() - interceptDownY;
+                    final boolean overList = event.getY() >= listView.getTop();
+                    if (overList && dy > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop() && !listView.canScrollVertically(-1)) {
+                        // continue as a drag of the queue panel from where the finger is now
+                        downY = event.getRawY();
+                        startTranslation = getTranslationY();
+                        draggingPanel = true;
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    }
+                    break;
+                }
+            }
+            return false;
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (draggingPanel) {
+                return onHeaderTouch(event);
+            }
+            return super.onTouchEvent(event);
         }
 
         private boolean onHeaderTouch(MotionEvent event) {
@@ -1090,7 +1187,7 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
             canvas.drawRoundRect(rect, dp(28), dp(28), background);
             background.setColor(0x14ffffff);
             canvas.drawRect(dp(28), 0, getWidth() - dp(28), 1, background);
-            background.setColor(0xd9101420);
+            background.setColor(0xff101420);
         }
 
         private void setFilter(int value) {
@@ -1191,11 +1288,16 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
             titlePaint.setTypeface(AndroidUtilities.bold());
             subPaint.setTextSize(dp(12));
             subPaint.setColor(SUB);
+            xyz.nextalone.nagram.font.CustomFonts.apply(subPaint);
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeCap(Paint.Cap.ROUND);
             stroke.setStrokeJoin(Paint.Join.ROUND);
             setBackground(Theme.createSelectorDrawable(0x14ffffff, 2));
             setOnClickListener(v -> onTap(false));
+            setOnLongClickListener(v -> {
+                showTrackMenu(this, message);
+                return true;
+            });
         }
 
         void bind(MessageObject value) {

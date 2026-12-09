@@ -963,8 +963,10 @@
     <string name="ParvaClearEverything">همهٔ موارد بالا</string>
     <string name="ParvaClearOnlineHistoryAsk">تاریخچهٔ آنلاین/آفلاین ثبت‌شدهٔ همهٔ مخاطبین این حساب پاک شود؟</string>
     <string name="ParvaClearEverythingAsk">فهرست تغییرات، عکس‌های آرشیوشده و تاریخچهٔ آنلاین این حساب پاک شود؟ چیزی در خود تلگرام پاک نمی‌شود.</string>
-    <string name="ParvaMusicTelegramDefault">نمای پیش‌فرض تلگرام برای موسیقی</string>
-    <string name="ParvaMusicTelegramDefaultInfo">پیام‌های موسیقی و پخش‌کننده دقیقاً مثل تلگرام نمایش داده شوند، بدون جزئیات دانلود، بیت‌ریت و اکولایزر پرواگرام.</string>
+    <string name="ParvaSelectedMessages_one">%d پیام</string>
+    <string name="ParvaSelectedMessages_other">%d پیام</string>
+    <string name="ParvaMusicTelegramDefault">نمای پیش‌فرض تلگرام</string>
+    <string name="ParvaMusicTelegramDefaultInfo">موسیقی و پخش‌کننده، پیام صوتی، عکس و ویدیو، پیام ویدیویی و نوار انتخاب دقیقاً مثل تلگرام نمایش داده می‌شوند. ذخیره پیام ویدیویی، تایمر خواب، سرعت پخش و فونت انتخابی تغییری نمی‌کنند.</string>
     <string name="ParvaMusicTransferInfo">جزئیات دانلود و آپلود موسیقی</string>
     <string name="ParvaMusicTransferInfoInfo">هنگام دانلود یا آپلود آهنگ، مقدار انجام‌شده، درصد و سرعت نمایش داده شود؛ در غیر این صورت حجم و بیت‌ریت.</string>
     <string name="ParvaMusicDownloading">در حال دانلود %1$s</string>
@@ -982,6 +984,7 @@
     <string name="ParvaPlayerSleepEndOfTrack">پایان همین آهنگ</string>
     <string name="ParvaPlayerSleepAtEnd">توقف بعد از این آهنگ</string>
     <string name="ParvaPlayerGoToMessage">رفتن به پیام</string>
+    <string name="ParvaPlayerShowInChat">مشاهده در گفتگو</string>
     <string name="ParvaPlayerQueue">صف پخش</string>
     <string name="ParvaPlayerQueueCount">%1$d آهنگ از این گفتگو</string>
     <string name="ParvaPlayerFilterAll">همه</string>
