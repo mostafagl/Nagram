@@ -258,12 +258,8 @@ def seed_account():
 
 def seed_database():
     """Cached users, a sentinel and bulk message rows in the database of the stopped app."""
-    stop_for_files("seeding the database")
     tmp = tempfile.mkdtemp()
-    local = os.path.join(tmp, "cache4.db")
-    adb("pull", DB, local)
-    for side in ("-wal", "-shm"):
-        adb("pull", DB + side, local + side)
+    local = pull_stopped_database(tmp, "seeding the database")
     with sqlite3.connect(local) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         db.execute("CREATE TABLE IF NOT EXISTS parva_upgrade_test_sentinel (proof TEXT NOT NULL)")
@@ -278,15 +274,64 @@ def seed_database():
                       SELECT i, ?, 1, 0, 1700000000 + i, NULL, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 FROM n''', (BULK_ROWS, BULK_UID))
         db.commit()
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    owner = shell("stat -c %%u:%%g %s" % APP_DIR).strip()
-    shell("rm -f %s-wal %s-shm" % (DB, DB))
-    adb("push", local, DB, timeout=300)
-    shell("chown %s %s; chmod 660 %s; restorecon %s" % (owner, DB, DB, DB))
     log("database at schema %d, %d bytes, with %d extra message rows" % (version, os.path.getsize(local), BULK_ROWS))
-    if pid():
-        log("seeding: the app's process %s was running while its database was replaced" % pid())
-    database_state("on the device after seeding")
+    replace_database(local, "seeding the database",
+                     lambda st: st[0] == version and st[1] == BULK_ROWS and st[2] == 1)
+    shutil.rmtree(tmp, ignore_errors=True)
     return version
+
+
+SEED_STAGE = "/data/local/tmp/parva_seed_cache4.db"
+
+
+def what_started_the_app():
+    """Diagnostics only: the system's record of what (re)started the app's process, e.g. a bound account or sync
+    service right after a force-stop."""
+    lines = [l for l in shell("logcat -d -b events,main,system | grep -i 'Start proc' | grep %s | tail -3" % PKG).splitlines() if l.strip()]
+    return " / ".join(l.strip()[-200:] for l in lines) or "(no record)"
+
+
+def pull_stopped_database(tmp, what):
+    """The app's database as the stopped app left it. The system can start the app's process again right after a
+    force-stop (its account and sync services); a copy read while that process has the database open is not used."""
+    local = os.path.join(tmp, "cache4.db")
+    for attempt in range(1, 4):
+        stop_for_files(what)
+        for f in (local, local + "-wal", local + "-shm"):
+            if os.path.exists(f):
+                os.remove(f)
+        adb("pull", DB, local)
+        for side in ("-wal", "-shm"):
+            adb("pull", DB + side, local + side)
+        if not pid():
+            return local
+        log("%s: the app's process %s started while its database was read (try %d; %s)" % (what, pid(), attempt, what_started_the_app()))
+    raise SystemExit("SETUP FAILED (not an app result): %s: the app's process kept starting while its database was read" % what)
+
+
+def replace_database(local, what, seeded):
+    """Puts the seeded copy in place of the app's database. The copy is staged on the device first, so the swap
+    itself (stop, remove -wal/-shm, copy) is one shell command, not the seconds a 100 MB push takes, during which a
+    restarted process can open the old file and Telegram then drops the database as malformed. The result is read
+    back; a seed that did not take is setup failing, never a verdict about the app."""
+    owner = shell("stat -c %%u:%%g %s" % APP_DIR).strip()
+    adb("push", local, SEED_STAGE, timeout=300)
+    try:
+        for attempt in range(1, 4):
+            out = shell("am force-stop {p}; for i in 1 2 3 4 5 6 7 8 9 10; do pidof {p} >/dev/null || break; sleep 0.3; done; "
+                        "P=$(pidof {p}); [ -n \"$P\" ] && kill -9 $P && sleep 0.5; "
+                        "rm -f {db}-wal {db}-shm && cp {st} {db} && chown {o} {db} && chmod 660 {db} && restorecon {db} "
+                        "&& echo SWAPPED".format(p=PKG, db=DB, st=SEED_STAGE, o=owner), timeout=180)
+            if "SWAPPED" not in out:
+                log("%s: the swap did not complete (try %d): %r" % (what, attempt, out.strip()[-300:]))
+                continue
+            state = database_state("on the device after %s (try %d)" % (what, attempt), stop=True)
+            if state and seeded(state):
+                return
+            log("%s: the seeded database did not stay in place (try %d; %s)" % (what, attempt, what_started_the_app()))
+        raise SystemExit("SETUP FAILED (not an app result): %s: the seeded database did not stay in place" % what)
+    finally:
+        shell("rm -f %s" % SEED_STAGE)
 
 
 def stop_for_files(what):
@@ -318,18 +363,29 @@ def storage_evidence(tag):
         log("storage %s: %s" % (tag, line[:300]))
 
 
-def database_state(tag):
-    """The seeded rows and sentinel as they are now (diagnostics only: logged, no verdict)."""
+def database_state(tag, stop=False):
+    """The seeded rows and sentinel as they are now (diagnostics only: logged, no verdict), as (schema, rows,
+    sentinel), or None when the file has no message table (a database the app was creating anew)."""
     tmp = tempfile.mkdtemp()
     local = os.path.join(tmp, "cache4.db")
+    if stop:
+        stop_for_files("reading the database (%s)" % tag)
     adb("pull", DB, local)
     for side in ("-wal", "-shm"):
         adb("pull", DB + side, local + side)
-    with sqlite3.connect(local) as db:
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        rows = db.execute("SELECT COUNT(*) FROM messages_v2 WHERE uid = ?", (BULK_UID,)).fetchone()[0]
-        sentinel = db.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'parva_upgrade_test_sentinel'").fetchone()[0]
-    log("DATABASE %s (diagnostic): schema %d, extra rows %d, sentinel %d" % (tag, version, rows, sentinel))
+    try:
+        with sqlite3.connect(local) as db:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            sentinel = db.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'parva_upgrade_test_sentinel'").fetchone()[0]
+            rows = db.execute("SELECT COUNT(*) FROM messages_v2 WHERE uid = ?", (BULK_UID,)).fetchone()[0]
+            music = db.execute("SELECT COUNT(*) FROM messages_v2 WHERE uid = ? AND mid >= 7001", (PEER_ID,)).fetchone()[0]
+    except sqlite3.Error as e:
+        log("DATABASE %s (diagnostic): unreadable or without its tables (%s)" % (tag, e))
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    log("DATABASE %s (diagnostic): schema %d, extra rows %d, sentinel %d, music %d" % (tag, version, rows, sentinel, music))
+    return version, rows, sentinel, music
 
 
 def database_after(tag):
@@ -432,12 +488,8 @@ MUSIC = [("Divooneh (Shahrzad)", "Mohsen Chavoshi", 274, 4613734, "Divooneh.mp3"
 
 
 def seed_music():
-    stop_for_files("seeding the music messages")
     tmp = tempfile.mkdtemp()
-    local = os.path.join(tmp, "cache4.db")
-    adb("pull", DB, local)
-    for side in ("-wal", "-shm"):
-        adb("pull", DB + side, local + side)
+    local = pull_stopped_database(tmp, "seeding the music messages")
     now = int(time.time())
     with sqlite3.connect(local) as db:
         for i, (title, performer, duration, size, file_name) in enumerate(MUSIC):
@@ -453,11 +505,8 @@ def seed_music():
                    [values[c] for c in columns])
         db.commit()
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    owner = shell("stat -c %%u:%%g %s" % APP_DIR).strip()
-    shell("rm -f %s-wal %s-shm" % (DB, DB))
-    adb("push", local, DB, timeout=300)
-    shell("chown %s %s; chmod 660 %s; restorecon %s" % (owner, DB, DB, DB))
-    log("music: %d music messages from the fixture peer put into the database (%d MB pushed)" % (len(MUSIC), os.path.getsize(local) // 1048576))
+    log("music: %d music messages from the fixture peer, %d MB" % (len(MUSIC), os.path.getsize(local) // 1048576))
+    replace_database(local, "seeding the music messages", lambda st: st[3] == len(MUSIC))
     shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -685,7 +734,7 @@ def main():
         tabs = advanced_tabs()
         try:
             log("music UI (diagnostic): %s" % music_ui())
-        except Exception as e:  # noqa  diagnostic only
+        except (Exception, SystemExit) as e:  # noqa  diagnostic only (a seed that did not take included)
             log("music UI (diagnostic) stopped: %s" % e)
 
     log("\n===== RESULT variant %s =====" % variant)
