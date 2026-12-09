@@ -929,6 +929,8 @@
     <string name="ParvaMusicStateDownload">Downloading %1$s</string>
     <string name="ParvaMusicStateUpload">Sending %1$s</string>
     <string name="ParvaMusicStateStopped">Stopped at %1$s</string>
+    <string name="ParvaMusicPaused">Paused</string>
+    <string name="ParvaMusicSaved">Saved</string>
     <string name="ParvaPlayerPlayingFrom">Playing from the chat with</string>
     <string name="ParvaPlayerSaved">Saved</string>
     <string name="ParvaPlayerDownloadAmount">Downloading %1$s · %2$s of %3$s</string>
