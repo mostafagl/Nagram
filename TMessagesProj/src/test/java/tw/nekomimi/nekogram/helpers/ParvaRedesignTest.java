@@ -78,4 +78,24 @@ public class ParvaRedesignTest {
         assertEquals(0.25f, ParvaRedesign.traceAlpha(0.75f), 1e-6f);
         assertEquals(0f, ParvaRedesign.traceAlpha(1f), 0f);
     }
+
+    @Test
+    public void pausedVoiceButtonTurnsBackUpright() {
+        // a pause leaves no tilt: every angle ends on a multiple of 90 degrees, by the shortest turn
+        for (float start = 0f; start < 360f; start += 7.5f) {
+            float r = start;
+            for (int frame = 0; frame < 120 && !ParvaRedesign.rotationSettled(r); frame++) {
+                r = ParvaRedesign.settleRotation(r, 16);
+            }
+            assertTrue("settled from " + start + " at " + r, ParvaRedesign.rotationSettled(r));
+            final float nearest = (Math.round(start / 90f) * 90f) % 360f;
+            assertEquals("from " + start, nearest, r, 0f);
+        }
+        // it eases: one frame moves part of the way, toward the nearer upright angle
+        final float one = ParvaRedesign.settleRotation(30f, 16);
+        assertTrue(one < 30f && one > 0f);
+        final float two = ParvaRedesign.settleRotation(60f, 16);
+        assertTrue(two > 60f && two < 90f);
+        assertEquals(0f, ParvaRedesign.settleRotation(0f, 16), 0f);
+    }
 }

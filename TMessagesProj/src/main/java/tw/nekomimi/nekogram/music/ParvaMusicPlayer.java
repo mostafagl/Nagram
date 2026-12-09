@@ -1315,9 +1315,23 @@ public class ParvaMusicPlayer extends BottomSheet implements NotificationCenter.
             message = value;
             layoutWidth = 0;
             final TLRPC.Document document = value.getDocument();
-            final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, dp(44)) : null;
-            if (thumb != null) {
-                cover.setImage(ImageLocation.getForDocument(thumb, document), "44_44", null, null, value, 1);
+            // the real cover, not the tiny stripped preview Telegram keeps for blur-in (which looked out of focus);
+            // the stripped one only fills in until the real one loads
+            final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
+            TLRPC.PhotoSize stripped = null;
+            if (document != null && document.thumbs != null) {
+                for (TLRPC.PhotoSize size : document.thumbs) {
+                    if (size instanceof TLRPC.TL_photoStrippedSize) {
+                        stripped = size;
+                        break;
+                    }
+                }
+            }
+            if (value.audioCover != null) {
+                cover.setImageBitmap(value.audioCover);
+            } else if (thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive) {
+                cover.setImage(ImageLocation.getForDocument(thumb, document), "44_44",
+                        stripped instanceof TLRPC.TL_photoStrippedSize ? ImageLocation.getForDocument(stripped, document) : null, "44_44_b", (String) null, value, 1);
             } else if (value.getArtworkUrl(true) != null) {
                 cover.setImage(ImageLocation.getForPath(value.getArtworkUrl(true)), "44_44", null, null, value, 1);
             } else {

@@ -47,6 +47,27 @@ public final class ParvaRedesign {
         return Math.max(target, current - step);
     }
 
+    /**
+     * While the voice is paused the button turns back to its nearest upright angle (the squircle repeats
+     * every 90°), easing out over about 300 ms, so a pause never leaves it tilted. Result is in [0, 360).
+     */
+    public static float settleRotation(float rotation, long dtMs) {
+        final float target = Math.round(rotation / 90f) * 90f;
+        final float diff = target - rotation;
+        if (Math.abs(diff) < 0.25f) {
+            return ((target % 360f) + 360f) % 360f;
+        }
+        final float k = (float) (1.0 - Math.exp(-Math.max(0, dtMs) / 70.0));
+        final float next = rotation + diff * k;
+        return ((next % 360f) + 360f) % 360f;
+    }
+
+    /** True once the button is upright again, so drawing can stop asking for frames. */
+    public static boolean rotationSettled(float rotation) {
+        final float off = rotation % 90f;
+        return off == 0f;
+    }
+
     public static final int VOICE_LABEL_NONE = 0, VOICE_LABEL_DOWNLOADING = 1, VOICE_LABEL_PLAYING = 2, VOICE_LABEL_UNPLAYED = 3;
 
     /** Which label the voice footer shows. A running download wins; "not played" is Telegram's own unread flag. */

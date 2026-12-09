@@ -11531,7 +11531,35 @@ public class ChatActivity extends BaseFragment implements
         });
         actionMode.setLayoutTransition(transition);
 
-        selectedMessagesCountTextView = new AnimatedTextView(actionMode.getContext(), true, true, true);
+        final boolean parvaCount = tw.nekomimi.nekogram.NekoConfig.parvaRedesign();
+        selectedMessagesCountTextView = new AnimatedTextView(actionMode.getContext(), true, true, true) {
+            private final Rect pill = new Rect();
+            private final int[] viewLoc = new int[2];
+            private final int[] barLoc = new int[2];
+            private float lastShift = Float.NaN;
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                if (!parvaCount || actionBar == null || !actionBar.getCenterGlassRect(pill)) {
+                    super.onDraw(canvas);
+                    return;
+                }
+                // centre "N messages" on the visible pill, not on this view, whose box is offset by the close button
+                getLocationInWindow(viewLoc);
+                actionBar.getLocationInWindow(barLoc);
+                final float contentCenter = viewLoc[0] - barLoc[0] + getPaddingLeft() + (getWidth() - getPaddingLeft() - getPaddingRight()) / 2f;
+                final float shift = pill.centerX() - contentCenter;
+                canvas.save();
+                canvas.translate(shift, 0);
+                super.onDraw(canvas);
+                canvas.restore();
+                if (shift != lastShift) {
+                    // the pill animates with the action mode: follow it until it settles
+                    lastShift = shift;
+                    postInvalidateOnAnimation();
+                }
+            }
+        };
         selectedMessagesCountTextView.setTextSize(dp(18));
         selectedMessagesCountTextView.setTypeface(AndroidUtilities.bold());
         ThemeBind.textColor(selectedMessagesCountTextView, Theme.key_actionBarActionModeDefaultIcon, getResourceProvider());
@@ -11539,8 +11567,11 @@ public class ChatActivity extends BaseFragment implements
         selectedMessagesCountTextView.setEllipsizeByGradient(true);
         selectedMessagesCountTextView.setRightPadding(dp(8));
         selectedMessagesCountTextView.getDrawable().setOverrideFullWidth(dp(300));
-        if (tw.nekomimi.nekogram.NekoConfig.parvaRedesign()) {
-            // "12 messages", centered in the free space instead of "12 Selected" pushed to a side
+        if (parvaCount) {
+            // "12 messages", centered on the pill instead of "12 Selected" pushed to a side.
+            // Diff by letter: a word split ends the number's part on a space, and a part's measured width drops
+            // its trailing space, so the number and the word were drawn touching.
+            selectedMessagesCountTextView.getDrawable().setHacks(false, true, true);
             selectedMessagesCountTextView.setGravity(Gravity.CENTER);
         }
         actionMode.addView(selectedMessagesCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, 85, 0, 5, 0));
@@ -11559,12 +11590,12 @@ public class ChatActivity extends BaseFragment implements
 
         actionModeViews.add(actionMode.addItemWithWidth(combine_message, R.drawable.msg_replace, dp(48), LocaleController.getString(R.string.CombineMessage)));
 
-        if (currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool()) {
+        final boolean noQuoteForwardInActionBar = currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !NaConfig.INSTANCE.getDisableActionBarButtonForwardNoQuote().Bool();
+        // the redesigned bar keeps room for the count: quote-free forward takes the forward slot, the quoted forward is in the ⋮ menu
+        final boolean forwardInOverflow = noQuoteForwardInActionBar && tw.nekomimi.nekogram.NekoConfig.parvaRedesign();
+        if (currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool() && !forwardInOverflow) {
             actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
         }
-        final boolean noQuoteForwardInActionBar = currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !NaConfig.INSTANCE.getDisableActionBarButtonForwardNoQuote().Bool()
-                // the redesigned bar keeps room for the count: quote-free forward is in the ⋮ menu instead
-                && !tw.nekomimi.nekogram.NekoConfig.parvaRedesign();
         if (noQuoteForwardInActionBar) {
             actionModeViews.add(actionMode.addItemWithWidth(nkbtn_forward_noquote, R.drawable.msg_forward_noquote, dp(48), LocaleController.getString(R.string.NoQuoteForward)));
         }
@@ -11576,6 +11607,9 @@ public class ChatActivity extends BaseFragment implements
 
         if (currentEncryptedChat == null || !noforward) {
             final boolean isSavedMessages = getDialogId() == getUserConfig().getClientUserId() && (chatMode == 0 || chatMode == MODE_SAVED);
+            if (forwardInOverflow) {
+                actionModeOtherItem.addSubItem(forward, R.drawable.msg_forward, LocaleController.getString(R.string.Forward));
+            }
             if (NaConfig.INSTANCE.getShowNoQuoteForward().Bool() && !noQuoteForwardInActionBar) {
                 actionModeOtherItem.addSubItem(nkbtn_forward_noquote, R.drawable.msg_forward_noquote, LocaleController.getString("NoQuoteForward", R.string.NoQuoteForward));
             }
@@ -11623,7 +11657,8 @@ public class ChatActivity extends BaseFragment implements
 
     private static CharSequence selectedMessagesCountText(int count) {
         return tw.nekomimi.nekogram.NekoConfig.parvaRedesign()
-                ? LocaleController.formatString(count == 1 ? R.string.ParvaSelectedMessages_one : R.string.ParvaSelectedMessages_other, count)
+                // a no-break space keeps "128" and "messages" together on one measured line
+                ? LocaleController.formatString(count == 1 ? R.string.ParvaSelectedMessages_one : R.string.ParvaSelectedMessages_other, count).replace(' ', '\u00A0')
                 : LocaleController.formatPluralString("MessagesSelected", count);
     }
 
@@ -13700,7 +13735,12 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 fwdRestrictedTopHint.setText(str);
-                fwdRestrictedTopHint.showForView(actionBar.getActionMode().getItem(forward), true);
+                View fwdAnchor = actionBar.getActionMode().getItem(forward);
+                if (fwdAnchor == null) {
+                    // redesigned bar: the quoted forward lives in the ⋮ menu
+                    fwdAnchor = actionModeOtherItem;
+                }
+                fwdRestrictedTopHint.showForView(fwdAnchor, true);
             } else {
                 if (fwdRestrictedBottomHint == null) {
                     SizeNotifierFrameLayout frameLayout = contentView;
@@ -21381,6 +21421,10 @@ public class ChatActivity extends BaseFragment implements
 
                 if (forwardNoQuoteItem != null) {
                     forwardNoQuoteItem.setVisibility(canForward && NaConfig.INSTANCE.getShowNoQuoteForward().Bool());
+                }
+                final ActionBarMenuSubItem forwardOverflowItem = actionModeOtherItem != null ? actionModeOtherItem.getSubItem(forward) : null;
+                if (forwardOverflowItem != null) {
+                    forwardOverflowItem.setVisibility(canForward);
                 }
                 ActionBarMenuItem forwardNoQuoteActionItem = actionBar.createActionMode().getItem(nkbtn_forward_noquote);
                 if (forwardNoQuoteActionItem != null) {

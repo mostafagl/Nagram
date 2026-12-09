@@ -13942,6 +13942,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         parvaVoiceMorph = motion ? tw.nekomimi.nekogram.helpers.ParvaRedesign.stepMorph(parvaVoiceMorph, target, dt) : target;
         if (running && motion) {
             parvaVoiceRotation = (parvaVoiceRotation + dt * 0.03f) % 360f;
+        } else if (!running) {
+            // paused or stopped: turn back upright instead of staying tilted
+            parvaVoiceRotation = motion ? tw.nekomimi.nekogram.helpers.ParvaRedesign.settleRotation(parvaVoiceRotation, dt) : 0f;
         }
         final boolean out = currentMessageObject.isOutOwner();
         final boolean pressed = buttonPressed != 0 || miniButtonPressed != 0;
@@ -13949,7 +13952,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 : (pressed ? Theme.key_chat_inLoaderSelected : Theme.key_chat_inLoader));
         final RectF r = radialProgress.getProgressRect();
         tw.nekomimi.nekogram.ui.ParvaMediaDraw.drawVoiceShape(canvas, r.centerX(), r.centerY(), r.width() / 2f, color, parvaVoiceMorph, parvaVoiceRotation);
-        if (running && motion || parvaVoiceMorph != target) {
+        if (running && motion || parvaVoiceMorph != target || !tw.nekomimi.nekogram.helpers.ParvaRedesign.rotationSettled(parvaVoiceRotation)) {
             invalidate();
         }
     }

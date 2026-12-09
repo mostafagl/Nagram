@@ -382,7 +382,21 @@ class ChatMessageAudio {
     }
 
     /** The played part as a soft sine wave that flows while the track plays; flat at its start. */
-    private void parvaDrawWave(Canvas canvas, float x0, float x1, float cy, int color, float alpha) {
+    private android.graphics.Shader parvaWaveShader;
+    private float parvaWaveX0, parvaWaveX1;
+    private int parvaWaveColor;
+
+    /** The seek bar's thumb as in the design: white, with a soft ring so it also reads on a light bubble. */
+    private void parvaThumb(Canvas canvas, float cx, float cy, float alpha) {
+        parvaPaint.setColor(0x2e000000);
+        parvaPaint.setAlpha((int) (0x2e * alpha));
+        canvas.drawCircle(cx, cy, dp(7.5f), parvaPaint);
+        parvaPaint.setColor(0xffffffff);
+        parvaPaint.setAlpha((int) (255 * alpha));
+        canvas.drawCircle(cx, cy, dp(6.5f), parvaPaint);
+    }
+
+    private void parvaDrawWave(Canvas canvas, float x0, float x1, float barWidth, float cy, int color, float alpha) {
         if (x1 - x0 < dp(2)) {
             return;
         }
@@ -403,13 +417,19 @@ class ChatMessageAudio {
             if (px >= x1) break;
         }
         parvaStroke.setStrokeWidth(dp(3));
-        parvaStroke.setColor(color);
+        // the played part runs from a lighter accent into a violet-tinted accent over the whole bar's length
+        if (parvaWaveShader == null || parvaWaveX0 != x0 || parvaWaveX1 != x0 + barWidth || parvaWaveColor != color) {
+            parvaWaveX0 = x0;
+            parvaWaveX1 = x0 + barWidth;
+            parvaWaveColor = color;
+            parvaWaveShader = new android.graphics.LinearGradient(x0, 0, x0 + barWidth, 0,
+                    ColorUtils.blendARGB(color, 0xffffffff, 0.22f), ColorUtils.blendARGB(color, 0xffa27bff, 0.5f), android.graphics.Shader.TileMode.CLAMP);
+        }
+        parvaStroke.setColor(0xffffffff);
+        parvaStroke.setShader(parvaWaveShader);
         parvaStroke.setAlpha((int) (255 * alpha));
         canvas.drawPath(parvaWave, parvaStroke);
-        // the thumb above the wave's end
-        parvaPaint.setColor(color);
-        parvaPaint.setAlpha((int) (255 * alpha));
-        canvas.drawCircle(x1, cy, dp(6), parvaPaint);
+        parvaStroke.setShader(null);
         if (motion) {
             cell.invalidate();
         }
@@ -500,17 +520,29 @@ class ChatMessageAudio {
             parvaRing(canvas, cx, cy, dp(19), dp(3.5f), 0x40ffffff, uploading ? 0xffffffff : accent, p);
             parvaPercentPaint.setColor(0xffffffff);
             canvas.drawText((int) (p * 100) + "%", cx, cy + dp(4), parvaPercentPaint);
-        } else if (running) {
-            parvaEqualizer(canvas, cx, cy, dp(20), 0xffffffff);
-            cell.postInvalidateDelayed(50);
-        } else if (cell.buttonState == 2) {
+        } else if (running || cell.buttonState != 2) {
+            // the equalizer's bars slide into the play triangle on pause, and back out of it on play
+            final long now = android.os.SystemClock.uptimeMillis();
+            final float target = running ? 1f : 0f;
+            if (parvaEqMessage != message) {
+                parvaEqMessage = message;
+                parvaEqMorph = target;
+                parvaEqTime = now;
+            }
+            final long dt = Math.min(64, now - parvaEqTime);
+            parvaEqTime = now;
+            parvaEqMorph = tw.nekomimi.nekogram.ui.ParvaMediaDraw.motionAllowed()
+                    ? tw.nekomimi.nekogram.helpers.ParvaRedesign.stepMorph(parvaEqMorph, target, dt) : target;
+            parvaEqualizerToPlay(canvas, cx, cy, parvaEqMorph);
+            if (parvaEqMorph != target) {
+                cell.invalidate();
+            } else if (running) {
+                cell.postInvalidateDelayed(50);
+            }
+        } else {
             parvaPaint.setColor(accent);
             canvas.drawCircle(cx, cy, dp(16), parvaPaint);
             parvaArrow(canvas, cx, cy, dp(13), 0xffffffff, dp(2));
-        } else {
-            parvaPaint.setColor(0xebffffff);
-            canvas.drawCircle(cx, cy, dp(16), parvaPaint);
-            parvaPlay(canvas, cx + dp(1.5f), cy, dp(16), 0xff121a24);
         }
 
         // streaming download control, where Telegram has its mini button (same touch area)
@@ -596,8 +628,13 @@ class ChatMessageAudio {
             cell.seekBar.draw(canvas);
             canvas.restore();
             cell.seekBar.setLineHeight(dp(2));
-            if (running && !cell.seekBar.isDragging()) {
-                parvaDrawWave(canvas, tx + cell.seekBarX + dp(12), tx + cell.seekBarX + dp(12) + cell.seekBar.getThumbX(), barCy, accent, toSeekBarProgress);
+            if (!cell.seekBar.isDragging()) {
+                // getThumbX() is already the thumb's centre inside the bar (it includes half the thumb's width)
+                final float thumbCx = tx + cell.seekBarX + cell.seekBar.getThumbX();
+                if (running) {
+                    parvaDrawWave(canvas, tx + cell.seekBarX + dp(12), thumbCx, barWidth, barCy, accent, toSeekBarProgress);
+                }
+                parvaThumb(canvas, thumbCx, barCy, toSeekBarProgress);
             }
         }
         if (toSeekBarProgress < 1f) {
@@ -764,9 +801,65 @@ class ChatMessageAudio {
         final float left = cx - (4 * w + 3 * gap) / 2f;
         parvaPaint.setColor(color);
         for (int i = 0; i < 4; i++) {
-            final float h = maxHeight * (0.3f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t / (130.0 + 40 * i) + i * 1.3)));
+            final float h = parvaEqHeight(i, t, maxHeight);
             parvaRect.set(left + i * (w + gap), cy + maxHeight / 2f - h, left + i * (w + gap) + w, cy + maxHeight / 2f);
             canvas.drawRoundRect(parvaRect, w / 2f, w / 2f, parvaPaint);
+        }
+    }
+
+    private static float parvaEqHeight(int i, long t, float maxHeight) {
+        return maxHeight * (0.3f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t / (130.0 + 40 * i) + i * 1.3)));
+    }
+
+    private float parvaEqMorph;
+    private long parvaEqTime;
+    private MessageObject parvaEqMessage;
+    private static final android.graphics.Path parvaSlice = new android.graphics.Path();
+
+    /**
+     * morph 1: the white equalizer; morph 0: the play button (light disc, dark triangle). In between, each of the
+     * four bars moves to a quarter of the triangle (the triangle cut into four vertical slices), so the bars close
+     * up into the triangle while the disc grows in behind them and the bars turn dark.
+     */
+    private static void parvaEqualizerToPlay(Canvas canvas, float cx, float cy, float morph) {
+        final float p = 1f - Math.max(0f, Math.min(1f, morph));
+        final float e = p * p * (3f - 2f * p);
+        if (e > 0f) {
+            parvaPaint.setColor(0xebffffff);
+            parvaPaint.setAlpha((int) (0xeb * e));
+            canvas.drawCircle(cx, cy, dp(16) * (0.55f + 0.45f * e), parvaPaint);
+        }
+        if (e <= 0f) {
+            parvaEqualizer(canvas, cx, cy, dp(20), 0xffffffff);
+            return;
+        }
+        if (e >= 1f) {
+            parvaPlay(canvas, cx + dp(1.5f), cy, dp(16), 0xff121a24);
+            return;
+        }
+        final long t = android.os.SystemClock.elapsedRealtime();
+        final float maxHeight = dp(20);
+        final float w = dp(3.5f), gap = dp(3);
+        final float eqLeft = cx - (4 * w + 3 * gap) / 2f;
+        final float eqBottom = cy + maxHeight / 2f;
+        // the same triangle parvaPlay draws: r 16dp, shifted 1.5dp right
+        final float r = dp(16), pcx = cx + dp(1.5f);
+        final float triL = pcx - r * 0.32f, triR = pcx + r * 0.42f, triHalf = r * 0.42f;
+        final float slice = (triR - triL) / 4f;
+        parvaPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(0xffffffff, 0xff121a24, e));
+        for (int i = 0; i < 4; i++) {
+            final float h = parvaEqHeight(i, t, maxHeight);
+            final float el = eqLeft + i * (w + gap), er = el + w, et = eqBottom - h;
+            final float al = triL + i * slice, ar = al + slice;
+            final float hl = triHalf * (triR - al) / (triR - triL), hr = triHalf * (triR - ar) / (triR - triL);
+            final float xl = AndroidUtilities.lerp(el, al, e), xr = AndroidUtilities.lerp(er, ar, e);
+            parvaSlice.reset();
+            parvaSlice.moveTo(xl, AndroidUtilities.lerp(et, cy - hl, e));
+            parvaSlice.lineTo(xr, AndroidUtilities.lerp(et, cy - hr, e));
+            parvaSlice.lineTo(xr, AndroidUtilities.lerp(eqBottom, cy + hr, e));
+            parvaSlice.lineTo(xl, AndroidUtilities.lerp(eqBottom, cy + hl, e));
+            parvaSlice.close();
+            canvas.drawPath(parvaSlice, parvaPaint);
         }
     }
 
